@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { run } from '../src/exec.ts';
 
 const cwd = import.meta.dirname;
@@ -97,4 +98,14 @@ test('onSpawn receives the pid, and a throwing onSpawn kills the child', async (
 
 test('rejects when the program cannot be spawned', async () => {
   await assert.rejects(run(['flakeguard-no-such-program'], { cwd, timeoutMs: 1000 }), { code: 'ENOENT' });
+});
+
+test('exiting stops a child that is still running', async () => {
+  const script = `import { run } from ${JSON.stringify(new URL('../src/exec.ts', import.meta.url).href)};
+    run(['sleep', '30'], { cwd: '/', timeoutMs: 60_000, onSpawn: (pid) => { console.log(pid); setTimeout(() => process.exit(0), 50); } });`;
+  const parent = await run([process.execPath, '--input-type=module', '-e', script], { cwd: process.cwd(), timeoutMs: 10_000 });
+  const pid = Number(parent.stdout.trim());
+  assert.ok(pid > 1);
+  await delay(100);
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 });

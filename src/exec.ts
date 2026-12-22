@@ -57,11 +57,18 @@ export function killGroup(pid: number | undefined, signal: NodeJS.Signals): void
   }
 }
 
+// Children run in their own groups, so stopping us does not stop them. Only a kill -9 gets past this.
+const running = new Set<number>();
+process.on('exit', () => {
+  for (const pid of running) killGroup(pid, 'SIGKILL');
+});
+
 function execute(argv: string[], opts: RunOptions, env: Record<string, string>): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const started = performance.now();
     const [command = '', ...args] = argv;
     const child = spawn(command, args, { cwd: opts.cwd, env, detached: true });
+    if (child.pid !== undefined) running.add(child.pid);
     const stdout = capture(child.stdout);
     const stderr = capture(child.stderr);
     let timedOut = false;
@@ -87,6 +94,7 @@ function execute(argv: string[], opts: RunOptions, env: Record<string, string>):
     });
     child.on('close', (code, signal) => {
       clearTimers();
+      if (child.pid !== undefined) running.delete(child.pid);
       // Reap group members that ignored SIGTERM and do not hold the pipes.
       if (timedOut) killGroup(child.pid, 'SIGKILL');
       resolve({
