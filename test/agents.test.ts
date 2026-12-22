@@ -28,7 +28,7 @@ test('model list comes from the environment, with a default', () => {
   assert.deepEqual(modelSpecs({}), [
     'openrouter:nvidia/nemotron-3.5-super-vl:free',
     'openrouter:z-ai/glm-5.3:free',
-    'openrouter:google/gemma-4-31b-it:free',
+    'openrouter:prime-intellect/intellect-4:free',
   ]);
 });
 

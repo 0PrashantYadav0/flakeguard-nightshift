@@ -1,0 +1,24 @@
+2026-12-22 19:38:07+05:30  shift_start  live shift on p-debounce until 2026-12-22T14:32:07.960Z
+2026-12-22 19:38:07+05:30  heartbeat  cycle 1 starting
+2026-12-22 19:38:16+05:30  soak  p-debounce seed 1: 102 tests, 0 failures
+2026-12-22 19:38:25+05:30  soak  p-debounce seed 2: 102 tests, 0 failures
+2026-12-22 19:38:34+05:30  soak  p-debounce seed 3: 102 tests, 0 failures
+2026-12-22 19:38:43+05:30  soak  p-debounce seed 4: 102 tests, 1 failures
+2026-12-22 19:38:51+05:30  soak  p-debounce seed 5: 102 tests, 1 failures
+2026-12-22 19:39:00+05:30  soak  p-debounce seed 6: 102 tests, 1 failures
+2026-12-22 19:39:08+05:30  soak  p-debounce seed 7: 102 tests, 1 failures
+2026-12-22 19:39:17+05:30  soak  p-debounce seed 8: 102 tests, 1 failures
+2026-12-22 19:39:25+05:30  soak  p-debounce seed 9: 102 tests, 1 failures
+2026-12-22 19:39:34+05:30  soak  p-debounce seed 10: 102 tests, 0 failures
+2026-12-22 19:39:34+05:30  finding  flaky p-debounce-multiple-calls-6ddd5ff5: Flaky test: multiple calls
+2026-12-22 19:39:34+05:30  scout  scout started
+2026-12-22 19:39:42+05:30  scout  scout answered by openrouter:nvidia/nemotron-3.5-super-vl:free
+2026-12-22 19:39:42+05:30  scout  This test fails 6 out of 10 runs, so stabilizing it removes a high-frequency source of CI noise and protects debounce correctness. The failure is scoped to a single named case, making it easy to isolate, reproduce, and patch.
+2026-12-22 19:39:42+05:30  attempt  p-debounce-multiple-calls-6ddd5ff5 attempt 1
+2026-12-22 19:39:42+05:30  recall  recall started on p-debounce-multiple-calls-6ddd5ff5
+2026-12-22 19:39:42+05:30  recall  recall found 0 lessons
+2026-12-22 19:39:42+05:30  handoff  handoff recall -> strategist
+2026-12-22 19:39:42+05:30  strategist  strategist started on p-debounce-multiple-calls-6ddd5ff5
+2026-12-22 19:41:55+05:30  strategist  strategist got no usable answer
+2026-12-22 19:41:55+05:30  deferred  p-debounce-multiple-calls-6ddd5ff5: ModelUnavailableError: no model answered (openrouter:google/gemma-4-31b-it:free: Model provider openrouter:google/gemma-4-31b-it:free failed: 404 {"error":{"message":"No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection","code":404,"metadata":{"routing_funnel":[{"step":"Initial Endpoints","endpoint_count":1}],"failed_routing_step":"Filter by Parameters"}}})
+2026-12-22 19:41:55+05:30  shift_end  10 soak runs, 0 shipped

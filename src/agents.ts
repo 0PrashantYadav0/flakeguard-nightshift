@@ -4,17 +4,19 @@ import { functionModel } from '@future-agi/omega-core/testing';
 import { z } from 'zod';
 import { AuditVerdict, FixContract } from './contracts.ts';
 
+// Free models that accept a strict JSON schema.
 const DEFAULT_MODELS = [
   'openrouter:nvidia/nemotron-3.5-super-vl:free',
   'openrouter:z-ai/glm-5.3:free',
-  'openrouter:google/gemma-4-31b-it:free',
+  'openrouter:prime-intellect/intellect-4:free',
 ];
 const MODEL_ID = 'flakeguard-agents';
 // Another provider is waiting behind every one but the last, so only the last is worth a long wait.
 const QUICK = { tries: 3, waitMs: 60_000 };
 const PATIENT = { tries: 6, waitMs: 5 * 60_000 };
 const FIRST_BACKOFF_MS = 5000;
-const CALL_TIMEOUT_MS = 120_000;
+// A free model can take two minutes over one finding.
+const CALL_TIMEOUT_MS = 300_000;
 const REPLY_TRIES = 3;
 
 // Workflow step errors are plain strings, so the name travels in the message.
@@ -135,7 +137,7 @@ const OUTPUTS = {
 export type AgentName = keyof typeof INSTRUCTIONS;
 
 export function crewAgent(name: AgentName): OmegaAgent {
-  return agent({ id: name, name, instructions: INSTRUCTIONS[name], model: MODEL_ID, tools: [], output: OUTPUTS[name] });
+  return agent({ id: name, name, instructions: INSTRUCTIONS[name], model: MODEL_ID, tools: [], output: OUTPUTS[name], reasoningEffort: 'low' });
 }
 
 /** Models like to wrap JSON in prose or fences; the schema decides whether what is inside counts. */
