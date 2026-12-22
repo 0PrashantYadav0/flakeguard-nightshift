@@ -1,8 +1,12 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { agent, createOmega, createProviderFromModel, jsonObjectOutput } from '@future-agi/omega-core';
 import type { ModelProvider, ModelRequest, ModelResponse, OmegaAgent } from '@future-agi/omega-core';
 import { functionModel } from '@future-agi/omega-core/testing';
 import { z } from 'zod';
 import { AuditVerdict, FixContract } from './contracts.ts';
+import { run } from './exec.ts';
 
 // Free models that accept a strict JSON schema.
 const DEFAULT_MODELS = [
@@ -15,8 +19,10 @@ const MODEL_ID = 'flakeguard-agents';
 const QUICK = { tries: 3, waitMs: 60_000 };
 const PATIENT = { tries: 6, waitMs: 5 * 60_000 };
 const FIRST_BACKOFF_MS = 5000;
-// A free model can take two minutes over one finding.
-const CALL_TIMEOUT_MS = 300_000;
+// A slow free model must not hold up the night while a backup is waiting.
+const CALL_TIMEOUT_MS = 150_000;
+const LAST_CALL_TIMEOUT_MS = 300_000;
+const CLAUDE_CODE = 'claude-code:';
 const REPLY_TRIES = 3;
 
 // Workflow step errors are plain strings, so the name travels in the message.
@@ -93,13 +99,67 @@ export function fallbackModel(providers: ModelProvider[], options: FallbackOptio
   };
 }
 
-export function liveModel(env: Record<string, string | undefined> = process.env): ModelProvider {
+const ClaudeReply = z.object({
+  is_error: z.boolean(),
+  result: z.string().default(''),
+  structured_output: z.record(z.string(), z.unknown()).optional(),
+  usage: z.object({ input_tokens: z.number(), output_tokens: z.number() }),
+});
+
+/** The local Claude Code CLI as a provider. It uses its own login, so it is handed no key. */
+function claudeCodeModel(spec: string, timeoutMs: number, runner: typeof run): ModelProvider {
+  return {
+    id: spec,
+    supports: ['text'],
+    async generate(request) {
+      const joined = (system: boolean): string =>
+        request.messages.filter((message) => (message.role === 'system') === system).map((message) => textOf(message.content)).join('\n\n');
+      const schema = request.responseFormat?.schema;
+      const argv = [
+        'claude', '-p', '--model', spec.slice(CLAUDE_CODE.length), '--output-format', 'json', '--tools', '',
+        '--no-session-persistence', '--strict-mcp-config', '--safe-mode',
+        ...(schema ? ['--json-schema', JSON.stringify(schema)] : []),
+        '--system-prompt', joined(true),
+      ];
+      // An empty directory, so there is nothing of ours for the CLI to pick up.
+      const cwd = mkdtempSync(join(tmpdir(), 'flakeguard-claude-'));
+      try {
+        const { code, stdout, stderr, timedOut } = await runner(argv, { cwd, timeoutMs, input: joined(false) });
+        if (timedOut) throw new Error(`claude timed out after ${timeoutMs / 1000} s`);
+        let reply: z.output<typeof ClaudeReply> | undefined;
+        try {
+          reply = ClaudeReply.parse(JSON.parse(stdout));
+        } catch {
+          // Reported below with whatever the CLI did say.
+        }
+        if (code !== 0 || reply === undefined || reply.is_error) {
+          const said = reply?.result || stderr.trim() || stdout.trim();
+          throw new Error(`claude failed (exit ${code}): ${said.slice(0, 300)}`);
+        }
+        return {
+          content: reply.structured_output ? JSON.stringify(reply.structured_output) : reply.result,
+          usage: { inputTokens: reply.usage.input_tokens, outputTokens: reply.usage.output_tokens },
+        };
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    },
+  };
+}
+
+export function liveModel(env: Record<string, string | undefined> = process.env, runner: typeof run = run): ModelProvider {
   const providers: ModelProvider[] = [];
-  for (const spec of modelSpecs(env)) {
+  // Built from the end, so the last usable provider is known to be the last.
+  for (const spec of modelSpecs(env).reverse()) {
+    const timeoutMs = providers.length === 0 ? LAST_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS;
     try {
-      const provider = createProviderFromModel(spec, { env: { ...env }, retry: false, timeoutMs: CALL_TIMEOUT_MS, totalTimeoutMs: CALL_TIMEOUT_MS });
+      if (spec.startsWith(CLAUDE_CODE)) {
+        providers.unshift(claudeCodeModel(spec, timeoutMs, runner));
+        continue;
+      }
+      const provider = createProviderFromModel(spec, { env: { ...env }, retry: false, timeoutMs, totalTimeoutMs: timeoutMs });
       // The spec is the name a reader of the logs knows the model by.
-      providers.push({ id: spec, supports: provider.supports, generate: (request) => provider.generate(request) });
+      providers.unshift({ id: spec, supports: provider.supports, generate: (request) => provider.generate(request) });
     } catch (error) {
       process.stderr.write(`model ${spec} unusable: ${(error as Error).message}\n`);
     }

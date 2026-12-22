@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
 import { functionModel } from '@future-agi/omega-core/testing';
-import { ModelUnavailableError, crewModel, demoModel, diffCheat, fallbackModel, isModelUnavailable, modelSpecs, parseReply, scoutOrder, ScoutReply } from '../src/agents.ts';
+import { ModelUnavailableError, crewModel, demoModel, diffCheat, fallbackModel, isModelUnavailable, liveModel, modelSpecs, parseReply, scoutOrder, ScoutReply } from '../src/agents.ts';
 import type { Answer } from '../src/agents.ts';
+import type { RunOptions, RunResult, run } from '../src/exec.ts';
 
 const httpError = (status: number, retryAfterMs?: number) => Object.assign(new Error(`status ${status}`), { status, retryAfterMs });
 
@@ -101,6 +103,82 @@ test('parseReply accepts fenced JSON and rejects a wrong shape', () => {
   assert.deepEqual(parseReply('```json\n{"order":[],"why":"w"}\n```', ScoutReply), { order: [], why: 'w' });
   assert.throws(() => parseReply('{"order":1}', ScoutReply));
   assert.throws(() => parseReply('no json', ScoutReply));
+});
+
+function fakeClaude(reply: (argv: string[]) => Partial<RunResult> & { json?: object }) {
+  const calls: { argv: string[]; opts: RunOptions; files: string[] }[] = [];
+  const runner: typeof run = async (argv, opts) => {
+    calls.push({ argv, opts, files: readdirSync(opts.cwd) });
+    const { json, ...result } = reply(argv);
+    return { code: 0, signal: null, stdout: JSON.stringify(json), stderr: '', timedOut: false, durationMs: 1, ...result };
+  };
+  return { calls, runner };
+}
+
+const usage = { input_tokens: 11, output_tokens: 7 };
+const claudeOk = { json: { is_error: false, result: 'prose', structured_output: { order: ['a'], why: 'claude' }, usage } };
+
+const request = {
+  agent: { id: 'scout', name: 'scout', instructions: 'i', model: 'm' },
+  messages: [
+    { role: 'system' as const, content: 'rules' },
+    { role: 'user' as const, content: 'secret brief' },
+    { role: 'user' as const, content: [{ type: 'text' as const, text: 'in parts' }] },
+  ],
+  tools: [],
+  modalities: ['text' as const],
+};
+
+test('a claude-code spec runs the CLI with no tools, the user text on stdin, in an empty directory', async () => {
+  const { calls, runner } = fakeClaude(() => ({ json: { is_error: false, result: 'plain', usage } }));
+  const response = await liveModel({ FLAKEGUARD_MODELS: 'claude-code:claude-haiku-5-5' }, runner).generate(request);
+  assert.equal(response.content, 'plain');
+  assert.deepEqual(response.usage, { inputTokens: 11, outputTokens: 7 });
+  const [{ argv, opts, files }] = calls as [(typeof calls)[number]];
+  assert.deepEqual(argv, [
+    'claude', '-p', '--model', 'claude-haiku-5-5', '--output-format', 'json', '--tools', '',
+    '--no-session-persistence', '--strict-mcp-config', '--safe-mode', '--system-prompt', 'rules',
+  ]);
+  assert.equal(opts.input, 'secret brief\n\n[{"type":"text","text":"in parts"}]');
+  assert.equal(opts.env, undefined);
+  assert.equal(opts.timeoutMs, 300_000);
+  assert.deepEqual(files, []);
+  assert.equal(existsSync(opts.cwd), false);
+});
+
+test('an agent run passes its schema and reads the structured output and tokens', async () => {
+  const { calls, runner } = fakeClaude(() => claudeOk);
+  const answers: Answer[] = [];
+  const model = crewModel(liveModel({ FLAKEGUARD_MODELS: 'claude-code:small' }, runner), { onAnswer: (_agent, answer) => answers.push(answer) });
+  assert.equal((await scoutOrder(model, ask())).why, 'claude');
+  const argv = calls[0]!.argv;
+  const schema = JSON.parse(argv[argv.indexOf('--json-schema') + 1]!) as { properties: object };
+  assert.deepEqual(Object.keys(schema.properties), ['order', 'why']);
+  assert.deepEqual([answers[0]?.model, answers[0]?.inputTokens, answers[0]?.outputTokens], ['claude-code:small', 11, 7]);
+});
+
+test('a failing first provider falls through to the next, without a retry and with the shorter timeout', async () => {
+  const { calls, runner } = fakeClaude((argv) => (argv.includes('bad') ? { code: 1, json: { is_error: true, result: 'no credit', usage } } : claudeOk));
+  const reply = await scoutOrder(liveModel({ FLAKEGUARD_MODELS: 'claude-code:bad,claude-code:good' }, runner), ask());
+  assert.equal(reply.why, 'claude');
+  assert.deepEqual(calls.map((call) => [call.argv[3], call.opts.timeoutMs]), [['bad', 150_000], ['good', 300_000]]);
+});
+
+test('a CLI that errors, times out or talks nonsense is an unavailable model', async () => {
+  const failures: [ReturnType<Parameters<typeof fakeClaude>[0]>, RegExp][] = [
+    [{ json: { is_error: true, result: 'overloaded', usage } }, /overloaded/],
+    [{ code: 1, stdout: '', stderr: 'not logged in' }, /not logged in/],
+    [{ code: null, timedOut: true }, /timed out after 300 s/],
+    [{ stdout: 'x'.repeat(400) }, /: x{300}\)$/],
+  ];
+  for (const [result, message] of failures) {
+    const { calls, runner } = fakeClaude(() => result);
+    await assert.rejects(liveModel({ FLAKEGUARD_MODELS: 'claude-code:small' }, runner).generate(request), (error: Error) => {
+      assert.match(error.message, message);
+      return isModelUnavailable(error);
+    });
+    assert.equal(calls.length, 1);
+  }
 });
 
 test('the keyless model drives a typed agent run', async () => {

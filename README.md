@@ -125,7 +125,7 @@ Set the environment, or copy `.env.example` to `.env`:
 | --- | --- |
 | `OPENROUTER_API_KEY` | Key for the Omega agents, and for Tirion on the `openrouter` profile |
 | `SONAR_TOKEN` | SonarQube Cloud token. Required for any target with `sonar` set: without it those fixes are refused |
-| `FLAKEGUARD_MODELS` | Comma separated `vendor:model` list for the agents, tried in order. Defaults to three free OpenRouter models |
+| `FLAKEGUARD_MODELS` | Comma separated `vendor:model` list for the agents, tried in order. Defaults to three free OpenRouter models. `claude-code:<model>` (for example `claude-code:claude-haiku-5-5`) asks the local Claude Code CLI instead, using its own login |
 | `FLAKEGUARD_TIRION_MODEL` | Model Tirion uses. Default `z-ai/glm-5.3:free` |
 | `FLAKEGUARD_TIRION_PROFILE` | Tirion provider profile. Default `openrouter` |
 
@@ -150,7 +150,7 @@ Tirion is the main tool. It wrote the code, the tests and these docs in headless
 Other tools used:
 
 - **Claude Code** planned the work, wrote the prompts, reviewed, ran the tests, merged, and made a few small edits itself: contract fields, a macOS process-group fix, and the replay wiring.
-- **Omega** runs the four agents, on free OpenRouter models.
+- **Omega** runs the four agents. They ran free OpenRouter models first, with a small Claude model through Claude Code as backup.
 - **SonarQube Cloud** is the gate, for this repo and for every fix.
 
 ## Limits
