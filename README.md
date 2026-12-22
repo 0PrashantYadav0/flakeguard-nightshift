@@ -100,7 +100,7 @@ See [docs/architecture.md](docs/architecture.md).
 
 You need a git checkout of your fork, on its base branch, with dependencies installed. You also need `tirion` on your `PATH`, an OpenRouter key, and `gh` logged in if you want pull requests.
 
-Write a config file. It holds one object, or an array of them (see `targets/fleet.json`). All fields are required.
+Write a config file inside this checkout (`--target` refuses one outside it). It holds one object, or an array of them (see `targets/fleet.json`). All fields are required.
 
 | Field | Meaning |
 | --- | --- |
@@ -132,7 +132,7 @@ Set the environment, or copy `.env.example` to `.env`:
 Start a shift:
 
 ```sh
-npm run nightshift -- --target path/to/config.json --hours 6.2
+npm run nightshift -- --target targets/your-config.json --hours 6.2
 ```
 
 `--hours` defaults to 6.2. `--until-idle` stops once the queue has been worked. `node src/cli.ts status` shows the current shift. `npm run report` rewrites its report. Logs and the report are in `runs/<shift id>/`.
