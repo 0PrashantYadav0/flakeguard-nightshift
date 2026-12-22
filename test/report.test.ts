@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ShiftState, type AttemptRecord, type TaskRecord } from '../src/contracts.ts';
+import { TRAP } from '../src/demo.ts';
 import { buildReport, writeReport } from '../src/report.ts';
 
 const AT = '2026-12-22T00:00:00.000Z';
@@ -112,6 +113,35 @@ test('groups by target with flake rates before and after, models and the replay 
   }
 });
 
+test('only guard and audit refusals are called cheating, traps are labelled, and nothing is said twice', () => {
+  const refused = (name: 'guard' | 'soak' | 'sonar' | 'audit', detail: string, reason: string, summary = 'done') =>
+    attempt({ accepted: false, reason, gates: [{ name, status: 'fail', detail }], patch: { ...attempt().patch!, summary } });
+  const titled = (title: string, record: AttemptRecord) => task(title, 'quarantined', [record], title);
+  const { html, markdown, speech } = buildReport(
+    state([
+      titled('by-audit', refused('audit', 'waits longer', 'auditor rejected: waits longer', `${TRAP}: applied x.patch`)),
+      titled('by-guard', refused('guard', 'skips a test', 'guard gate fail: skips a test')),
+      titled('by-soak', refused('soak', 'seed 3 failed', 'soak gate fail: seed 3 failed')),
+      titled('by-sonar', refused('sonar', 'new bug', 'sonar gate fail: new bug')),
+      titled('by-crash', refused('guard', 'fail closed: no git', 'guard gate fail: fail closed: no git')),
+    ]),
+    context,
+  );
+  for (const output of [html, markdown]) {
+    const after = (title: string) => output.slice(output.indexOf(title), output.indexOf('What went wrong'));
+    const other = after('Did not hold up, so not shipped');
+    const cheating = after('Caught cheating and refused to ship').replace(other, '');
+    for (const title of ['by-audit', 'by-guard']) assert.ok(cheating.includes(title) && !other.includes(title), title);
+    for (const title of ['by-soak', 'by-sonar', 'by-crash']) assert.ok(other.includes(title) && !cheating.includes(title), title);
+    assert.equal(output.split(TRAP).length, 2);
+    for (const detail of ['waits longer', 'seed 3 failed']) assert.equal((cheating + other).split(detail).length, 2, detail);
+  }
+  assert.match(html, /<h3>by-audit <strong class="trap">TRAP/);
+  assert.match(markdown, /### by-audit, attempt 1 \*\*TRAP/);
+  assert.match(html, /5 attempts refused/);
+  assert.match(speech, /caught 2 attempts cheating\. 3 attempts did not hold up/);
+});
+
 test('escapes content and makes no external requests', () => {
   const { html, markdown } = buildReport(busy, context);
   assert.ok(!html.includes('<script'));
@@ -142,7 +172,8 @@ test('mixes metered and unmetered cost honestly, and flags a broken chain', () =
 });
 
 test('the speech is 110 to 125 words in quiet, busy and large shifts', () => {
-  const many = Array.from({ length: 30 }, (_, i) => task(`t${i}`, 'shipped', [cheat, attempt()]));
+  const failed = attempt({ accepted: false, gates: [{ name: 'soak', status: 'fail', detail: 'still flaky' }] });
+  const many = Array.from({ length: 30 }, (_, i) => task(`t${i}`, 'shipped', [cheat, failed, attempt()]));
   const crashed = state(many, { recoveries: busy.recoveries });
   for (const shift of [state([]), busy, crashed, state([task('a', 'shipped', [attempt()])])]) {
     const words = speechWords(buildReport(shift, context).speech);

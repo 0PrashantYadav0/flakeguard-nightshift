@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AttemptRecord, GateResult, ShiftState, TaskRecord } from './contracts.ts';
+import { TRAP } from './demo.ts';
 import { run as execRun } from './exec.ts';
 import { redact } from './store.ts';
 
@@ -23,6 +24,9 @@ interface Digest {
   headline: string;
   shipped: TaskRecord[];
   refused: Attempt[];
+  /** The two halves of `refused`: stopped by guard or audit, and merely not good enough. */
+  cheated: Attempt[];
+  unproven: Attempt[];
   attempts: Attempt[];
   quarantined: number;
   deferred: number;
@@ -68,6 +72,15 @@ function tokenText(attempts: Attempt[]): string {
 }
 
 const failedGates = (record: AttemptRecord): GateResult[] => record.gates.filter((gate) => gate.status === 'fail');
+
+// A gate that could not run fails closed, which proves nothing against the fix.
+const caughtCheating = ({ record }: Attempt): boolean =>
+  failedGates(record).some((g) => (g.name === 'guard' || g.name === 'audit') && !g.detail.startsWith('fail closed:'));
+
+const trapLabel = (record: AttemptRecord): string | null => (record.patch?.summary.startsWith(TRAP) ? TRAP : null);
+
+/** Failed gates whose detail the verdict does not already repeat. */
+const untoldGates = (record: AttemptRecord): GateResult[] => failedGates(record).filter((g) => !record.reason.includes(g.detail));
 
 function taskNeed(task: TaskRecord): string | null {
   const reason = task.attempts.at(-1)?.reason ?? 'no attempt recorded';
@@ -122,11 +135,14 @@ function digest(state: ShiftState, context: ReportContext): Digest {
   const shipped = state.tasks.filter((task) => task.status === 'shipped');
   const withStatus = (status: TaskRecord['status']): number => state.tasks.filter((t) => t.status === status).length;
   const flaky = state.tasks.filter((t) => t.finding.kind === 'flaky').length;
+  const refused = attempts.filter(({ record }) => !record.accepted && failedGates(record).length > 0);
   return {
     headline: headline(shipped.length),
     shipped,
     attempts,
-    refused: attempts.filter(({ record }) => !record.accepted && failedGates(record).length > 0),
+    refused,
+    cheated: refused.filter(caughtCheating),
+    unproven: refused.filter((attempt) => !caughtCheating(attempt)),
     quarantined: withStatus('quarantined'),
     deferred: withStatus('deferred'),
     flaky,
@@ -207,7 +223,9 @@ function shippedLine(d: Digest): string {
 function refusedLine(d: Digest): string {
   if (d.attempts.length === 0) return 'No fix was attempted, so nobody had a chance to cheat.';
   if (d.refused.length === 0) return 'The gates refused nothing, which I am choosing to read as good behaviour.';
-  return `The gates refused ${plural(d.refused.length, 'attempt')} at the door, receipts attached.`;
+  const cheated = d.cheated.length > 0 ? [`Guard or audit caught ${plural(d.cheated.length, 'attempt')} cheating.`] : [];
+  const unproven = d.unproven.length > 0 ? [`${plural(d.unproven.length, 'attempt')} did not hold up, which is not cheating.`] : [];
+  return [...cheated, ...unproven].join(' ');
 }
 
 const FILLER = [
@@ -274,10 +292,18 @@ function mdShipped(task: TaskRecord): string {
 }
 
 function mdRefused({ task, record }: Attempt): string {
-  const lines = failedGates(record).map((g) => `${g.name}: ${md(g.detail)}`);
+  const lines = untoldGates(record).map((g) => `${g.name}: ${md(g.detail)}`);
   lines.push(`Verdict: ${md(record.reason)}`);
-  return [`### ${md(task.finding.title)}, attempt ${record.attempt}`, bullets(lines, '')].join('\n\n');
+  const trap = trapLabel(record);
+  const label = trap ? ` **${md(trap)}**` : '';
+  return [`### ${md(task.finding.title)}, attempt ${record.attempt}${label}`, bullets(lines, '')].join('\n\n');
 }
+
+// Only the first may call anything cheating.
+const REFUSALS = [
+  { key: 'cheated', title: 'Caught cheating and refused to ship', empty: 'No attempt was caught cheating.' },
+  { key: 'unproven', title: 'Did not hold up, so not shipped', empty: 'No other attempt was refused by a gate.' },
+] as const;
 
 function markdownReport(state: ShiftState, d: Digest, context: ReportContext): string {
   const numbers = telemetry(state, d, context).map(([label, value]) => `${label}: ${md(value)}`);
@@ -287,11 +313,14 @@ function markdownReport(state: ShiftState, d: Digest, context: ReportContext): s
       .filter(([, tasks]) => tasks.length > 0)
       .map(([name, tasks]) => [`**${md(name)}**`, ...tasks.map(mdShipped)].join('\n\n'))
       .join('\n\n') || 'Nothing shipped.';
-  const refused =
-    byTarget(state, d.refused.map(({ task }) => task))
-      .filter(([, tasks]) => tasks.length > 0)
-      .map(([name]) => [`**${md(name)}**`, ...d.refused.filter(({ task }) => task.finding.target === name).map(mdRefused)].join('\n\n'))
-      .join('\n\n') || 'No attempt was refused by a gate.';
+  const refusals = REFUSALS.flatMap(({ key, title, empty }) => {
+    const body = state.targets
+      .map((name) => [name, d[key].filter(({ task }) => task.finding.target === name)] as const)
+      .filter(([, mine]) => mine.length > 0)
+      .map(([name, mine]) => [`**${md(name)}**`, ...mine.map(mdRefused)].join('\n\n'))
+      .join('\n\n');
+    return [`## ${title}`, body || empty];
+  });
   return [
     `# ${d.headline}`,
     ...(context.banner ? [`**${context.banner}**`] : []),
@@ -302,8 +331,7 @@ function markdownReport(state: ShiftState, d: Digest, context: ReportContext): s
     bullets(perTarget, ''),
     '## Shipped while you slept',
     shipped,
-    '## Caught cheating and refused to ship',
-    refused,
+    ...refusals,
     '## What went wrong / needs you',
     bullets(d.needs.map(md), 'Nothing needs you.'),
     `Full log: ${md(context.logPath)}`,
@@ -343,10 +371,11 @@ function htmlShipped(task: TaskRecord): string {
 }
 
 function htmlReceipt({ task, record }: Attempt): string {
-  const gates = failedGates(record);
-  const by = gates.map((g) => g.name).join(', ');
-  const head = el('h3', esc(task.finding.title)) + el('p', `attempt ${record.attempt} · ${clock(record.startedAt)}`, 'muted');
-  const lines = gates.map((g) => el('p', el('b', g.name) + el('span', esc(g.detail)), 'line')).join('');
+  const by = failedGates(record).map((g) => g.name).join(', ');
+  const trap = trapLabel(record);
+  const title = esc(task.finding.title) + (trap ? ` ${el('strong', esc(trap), 'trap')}` : '');
+  const head = el('h3', title) + el('p', `attempt ${record.attempt} · ${clock(record.startedAt)}`, 'muted');
+  const lines = untoldGates(record).map((g) => el('p', el('b', g.name) + el('span', esc(g.detail)), 'line')).join('');
   const total = el('p', `REFUSED by ${by}`, 'stamp') + el('p', esc(record.reason));
   return el('article', head + lines + total, 'receipt');
 }
@@ -384,6 +413,7 @@ dt{color:var(--soft);font-size:.75rem;text-transform:uppercase;letter-spacing:.0
 a{color:var(--dawn)}
 .receipt{background:var(--slip);font:.875rem/1.5 ui-monospace,Menlo,monospace;padding:1.25rem;margin:0 0 1.5rem;border-top:3px dashed var(--rule);border-bottom:3px dashed var(--rule)}
 .receipt h3{font-family:inherit;font-size:.95rem}
+.trap{display:inline-block;padding:0 .4rem;border:2px solid var(--warn);color:var(--warn)}
 .receipt p{margin:.4rem 0}
 .line{display:grid;grid-template-columns:4rem 1fr;gap:.75rem}
 .line span{white-space:pre-wrap}
@@ -402,7 +432,9 @@ function htmlReport(state: ShiftState, d: Digest, context: ReportContext): strin
       .map(([name, mine]) => el('p', esc(name), 'target') + mine.map(render).join(''))
       .join('');
   const shipped = group(d.shipped, (task) => task.finding.target, htmlShipped) || el('p', 'Nothing shipped.');
-  const refused = group(d.refused, ({ task }) => task.finding.target, htmlReceipt) || el('p', 'No attempt was refused by a gate.');
+  const receipts = REFUSALS.map(({ key, title, empty }) =>
+    section(key, title, group(d[key], ({ task }) => task.finding.target, htmlReceipt) || el('p', empty)),
+  );
   const items = d.needs.map((need) => el('li', esc(need))).join('');
   const needs = items ? el('ul', items, 'needs') : el('p', 'Nothing needs you.');
   const banner = context.banner ? el('p', el('b', esc(context.banner))) : '';
@@ -411,7 +443,7 @@ function htmlReport(state: ShiftState, d: Digest, context: ReportContext): strin
     section('telemetry', 'The night in numbers', pairs(telemetry(state, d, context), 'strip')),
     section('targets', 'By target', pairs(targetRows(state), 'facts')),
     section('shipped', 'Shipped while you slept', shipped),
-    section('refused', 'Caught cheating and refused to ship', refused),
+    ...receipts,
     section('needs', 'What went wrong / needs you', needs),
   ].join('');
   const footer = `Shift ${esc(state.shiftId)}. Full log: ${esc(context.logPath)}`;

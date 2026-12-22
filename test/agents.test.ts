@@ -26,10 +26,19 @@ const answering = functionModel({ id: 'ok', respond: () => '{"order":["a"],"why"
 test('model list comes from the environment, with a default', () => {
   assert.deepEqual(modelSpecs({ FLAKEGUARD_MODELS: 'a:one, b:two' }), ['a:one', 'b:two']);
   assert.deepEqual(modelSpecs({}), [
-    'openrouter:z-ai/glm-5.3:free',
     'openrouter:nvidia/nemotron-3.5-super-vl:free',
-    'openrouter:recursive/flint-v1.1:free',
+    'openrouter:z-ai/glm-5.3:free',
+    'openrouter:google/gemma-4-31b-it:free',
   ]);
+});
+
+test('a spent daily quota is not retried, and the next model answers', async () => {
+  const spent = failing('spent', Object.assign(httpError(429, 7000), { message: '429 Rate limit exceeded: free-models-per-day' }));
+  const { waits, sleep } = recorder();
+  const reply = await scoutOrder(fallbackModel([spent, answering], { sleep }), ask());
+  assert.equal(reply.why, 'because');
+  assert.equal(spent.calls, 1);
+  assert.deepEqual(waits, []);
 });
 
 test('429 is retried honouring retry-after, then the next model answers', async () => {

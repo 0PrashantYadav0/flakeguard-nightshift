@@ -254,17 +254,18 @@ async function scout(shift: Shift): Promise<void> {
   }
 }
 
-async function attemptTask(shift: Shift, task: TaskRecord): Promise<void> {
+/** Returns true when no model answered, so the rest of the queue would fare no better. */
+async function attemptTask(shift: Shift, task: TaskRecord): Promise<boolean> {
   const { state, log } = shift;
   const target = targetOf(shift, task);
   while (task.attempts.length < target.maxAttempts && timeLeft(shift)) {
     const attempt = task.attempts.length + 1;
-    log('attempt', `${task.id} attempt ${attempt}`);
+    log('attempt', `${task.id} attempt ${attempt}: ${task.finding.title}`);
     const outcome = await runAttempt(contextFor(shift, target), task, attempt);
     if (outcome.status === 'deferred') {
       task.status = 'deferred';
       log('deferred', `${task.id}: ${outcome.record.reason}`);
-      return;
+      return isModelUnavailable(outcome.record.reason);
     }
     task.attempts.push(outcome.record);
     log(outcome.status, `${task.id}: ${outcome.record.reason}`);
@@ -273,33 +274,45 @@ async function attemptTask(shift: Shift, task: TaskRecord): Promise<void> {
       task.prUrl = outcome.prUrl;
     }
     writeJsonAtomic(join(shift.runDir, 'state.json'), state);
-    if (task.status === 'shipped') return;
+    if (task.status === 'shipped') break;
   }
+  return false;
 }
 
-async function workTask(shift: Shift, task: TaskRecord): Promise<void> {
+async function workTask(shift: Shift, task: TaskRecord): Promise<boolean> {
   task.status = 'running';
   save(shift);
+  let unavailable = false;
   try {
-    await attemptTask(shift, task);
+    unavailable = await attemptTask(shift, task);
     if (task.status === 'running') {
       task.status = task.attempts.length >= targetOf(shift, task).maxAttempts ? 'quarantined' : 'deferred';
     }
   } catch (error) {
-    task.status = isModelUnavailable(error) ? 'deferred' : 'quarantined';
+    unavailable = isModelUnavailable(error);
+    task.status = unavailable ? 'deferred' : 'quarantined';
     shift.log('task_error', `${task.id} ${task.status}: ${reasonOf(error)}`);
   }
   save(shift);
+  return unavailable;
 }
 
-async function workQueue(shift: Shift): Promise<void> {
-  const open = shift.state.tasks.filter((task) => ['running', 'queued', 'deferred'].includes(task.status));
-  // An interrupted task goes first.
-  open.sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running'));
+// An interrupted task goes first, and a deferred one cannot block a fresh one.
+const OPEN: TaskRecord['status'][] = ['running', 'queued', 'deferred'];
+
+/** Returns true when the queue was paused because no model answered. */
+async function workQueue(shift: Shift): Promise<boolean> {
+  const open = shift.state.tasks.filter((task) => OPEN.includes(task.status));
+  open.sort((a, b) => OPEN.indexOf(a.status) - OPEN.indexOf(b.status));
   for (const task of open) {
-    if (!timeLeft(shift)) return;
-    await workTask(shift, task);
+    if (!timeLeft(shift)) break;
+    if (await workTask(shift, task)) {
+      const waiting = shift.state.tasks.filter((item) => OPEN.includes(item.status)).length;
+      shift.log('queue_paused', `no model answered, ${waiting} ${waiting === 1 ? 'task waits' : 'tasks wait'}`, { waiting });
+      return true;
+    }
   }
+  return false;
 }
 
 async function finish(shift: Shift): Promise<void> {
@@ -323,6 +336,10 @@ async function finish(shift: Shift): Promise<void> {
 const queueWorked = (state: ShiftState): boolean =>
   state.tasks.length > 0 && !state.tasks.some((task) => task.status === 'queued' || task.status === 'running');
 
+// Attempts made plus tasks settled: unchanged over a cycle means the queue got nowhere.
+const progress = (state: ShiftState): number =>
+  state.tasks.reduce((sum, task) => sum + task.attempts.length + Number(task.status === 'shipped' || task.status === 'quarantined'), 0);
+
 export async function runShift(options: ShiftOptions, deps: Deps): Promise<ShiftState> {
   const shift = await openShift(options, deps);
   const heartbeat = setInterval(() => {
@@ -336,8 +353,10 @@ export async function runShift(options: ShiftOptions, deps: Deps): Promise<Shift
       shift.log('heartbeat', `cycle ${shift.state.cycle} starting`);
       await soakCycle(shift);
       if ((await collect(shift)) > 0) await scout(shift);
-      await workQueue(shift);
-      if (options.untilIdle && queueWorked(shift.state)) break;
+      const before = progress(shift.state);
+      const paused = await workQueue(shift);
+      const stuck = paused && progress(shift.state) === before;
+      if (options.untilIdle && (stuck || queueWorked(shift.state))) break;
     }
     await finish(shift);
   } finally {

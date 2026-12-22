@@ -5,9 +5,9 @@ import { z } from 'zod';
 import { AuditVerdict, FixContract } from './contracts.ts';
 
 const DEFAULT_MODELS = [
-  'openrouter:z-ai/glm-5.3:free',
   'openrouter:nvidia/nemotron-3.5-super-vl:free',
-  'openrouter:recursive/flint-v1.1:free',
+  'openrouter:z-ai/glm-5.3:free',
+  'openrouter:google/gemma-4-31b-it:free',
 ];
 const MODEL_ID = 'flakeguard-agents';
 // Another provider is waiting behind every one but the last, so only the last is worth a long wait.
@@ -37,7 +37,9 @@ export function modelSpecs(env: Record<string, string | undefined> = process.env
 }
 
 function isRetryable(error: unknown): boolean {
-  const { status } = error as { status?: unknown };
+  const { status, message } = error as { status?: unknown; message?: unknown };
+  // A spent daily quota will not come back by waiting.
+  if (status === 429 && String(message).includes('free-models-per-day')) return false;
   if (typeof status === 'number') return status === 429 || status >= 500;
   // fetch reports a dropped connection as a TypeError without a status.
   return error instanceof TypeError;

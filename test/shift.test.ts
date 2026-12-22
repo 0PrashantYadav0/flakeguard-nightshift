@@ -128,6 +128,57 @@ test('an unavailable model defers the task and retries it next cycle, never ship
   assert.ok(state.cycle > 1);
 });
 
+const three = ['first', 'second', 'third'].map((id) => ({ ...finding, id, title: `${id} is flaky` }));
+const logOf = (options: ShiftOptions, state: ShiftState): string =>
+  readFileSync(join(options.runsDir, state.shiftId, 'night-shift.log'), 'utf8');
+const attempted = (log: string): string[] => [...log.matchAll(/(\w+) attempt \d+: \1 is flaky/g)].map((match) => match[1]!);
+
+test('no model pauses the queue, and until-idle ends after a cycle without progress', async (t) => {
+  const { dir, options } = setup(t);
+  const { deps } = world(dir, { model: fallbackModel([]), classify: () => three });
+  const state = await runShift({ ...options, untilIdle: true }, deps);
+  assert.equal(state.cycle, 1);
+  assert.deepEqual(state.tasks.map((task) => task.status), ['deferred', 'queued', 'queued']);
+  const log = logOf(options, state);
+  assert.deepEqual(attempted(log), ['first']);
+  assert.match(log, /no model answered, 3 tasks wait\n/);
+});
+
+test('a paused queue goes on after progress, and fresh tasks go before deferred ones', async (t) => {
+  const { dir, options } = setup(t);
+  const demo = demoModel();
+  const model: Deps['model'] = {
+    ...demo,
+    generate: (request) => {
+      const down = request.agent.id === 'strategist' && JSON.stringify(request.messages).includes('second is flaky');
+      return down ? fallbackModel([]).generate(request) : demo.generate(request);
+    },
+  };
+  const { deps } = world(dir, { model, classify: () => three });
+  const state = await runShift({ ...options, hours: 3, untilIdle: true }, deps);
+  assert.equal(state.cycle, 2);
+  assert.deepEqual(attempted(logOf(options, state)), ['first', 'second', 'third', 'second']);
+  assert.deepEqual(Object.fromEntries(state.tasks.map((task) => [task.id, task.status])), {
+    first: 'shipped',
+    second: 'deferred',
+    third: 'shipped',
+  });
+});
+
+test('a task that fails for another reason does not stop the queue', async (t) => {
+  const { dir, options } = setup(t);
+  const { deps } = world(dir, {
+    classify: () => three,
+    rememberRejection: () => {
+      throw new Error('disk full');
+    },
+    checkDiff: () => ({ name: 'guard', status: 'fail', detail: 'no' }),
+  });
+  const state = await runShift({ ...options, hours: 3, untilIdle: true }, deps);
+  assert.deepEqual(state.tasks.map((task) => task.status), ['quarantined', 'quarantined', 'quarantined']);
+  assert.doesNotMatch(logOf(options, state), /no model answered/);
+});
+
 test('after a restart the shift resumes the task and keeps the original deadline', async (t) => {
   const { dir, options } = setup(t);
   const first = world(dir);
