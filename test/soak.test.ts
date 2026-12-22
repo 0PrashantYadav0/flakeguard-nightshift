@@ -74,14 +74,14 @@ test('soakOnce reads node results with repo-relative files and suite names, and 
   assert.equal(result.seed, 7);
   assert.equal(result.crashed, false);
   assert.deepEqual(
-    result.results.map(({ file, name, passed }) => [file, name, passed]),
+    result.results.map(({ file, name, passed }) => `${file} ${name} ${passed}`).sort(),
     [
-      ['pkg/test/a.test.mjs', 'outer > passes', true],
-      ['pkg/test/a.test.mjs', 'outer > fails', false],
-      ['pkg/test/a.test.mjs', 'top', true],
+      'pkg/test/a.test.mjs outer > fails false',
+      'pkg/test/a.test.mjs outer > passes true',
+      'pkg/test/a.test.mjs top true',
     ],
   );
-  assert.match(result.results[1]?.message ?? '', /boom <here>/);
+  assert.match(result.results.find((r) => !r.passed)?.message ?? '', /boom <here>/);
   assert.deepEqual(readdirSync(join(root, '.flakeguard')), ['.gitignore']);
 });
 

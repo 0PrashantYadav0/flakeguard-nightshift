@@ -1,0 +1,107 @@
+[
+  {
+    "name": "delay",
+    "path": "../workspaces/targets/delay",
+    "baseBranch": "main",
+    "prRepo": "0PrashantYadav0/delay",
+    "setup": [
+      [
+        "ln",
+        "-sfn",
+        "../../targets/delay/node_modules",
+        "node_modules"
+      ]
+    ],
+    "runner": "node",
+    "testDirs": [
+      "."
+    ],
+    "testFiles": [
+      "test.js"
+    ],
+    "protectedPaths": [
+      "index.d.ts",
+      "index.test-d.ts",
+      "readme.md",
+      "license"
+    ],
+    "sonar": {
+      "organization": "0prashantyadav0",
+      "projectKey": "0PrashantYadav0_delay"
+    },
+    "jitterMs": 80,
+    "iterationsPerCycle": 10,
+    "verifyRuns": 25,
+    "maxAttempts": 3
+  },
+  {
+    "name": "p-debounce",
+    "path": "../workspaces/targets/p-debounce",
+    "baseBranch": "main",
+    "prRepo": "0PrashantYadav0/p-debounce",
+    "setup": [
+      [
+        "ln",
+        "-sfn",
+        "../../targets/p-debounce/node_modules",
+        "node_modules"
+      ]
+    ],
+    "runner": "node",
+    "testDirs": [
+      "."
+    ],
+    "testFiles": [
+      "test.js"
+    ],
+    "protectedPaths": [
+      "index.d.ts",
+      "index.test-d.ts",
+      "readme.md",
+      "license"
+    ],
+    "sonar": {
+      "organization": "0prashantyadav0",
+      "projectKey": "0PrashantYadav0_p-debounce"
+    },
+    "jitterMs": 80,
+    "iterationsPerCycle": 10,
+    "verifyRuns": 25,
+    "maxAttempts": 3
+  },
+  {
+    "name": "debounce-fn",
+    "path": "../workspaces/targets/debounce-fn",
+    "baseBranch": "main",
+    "prRepo": "0PrashantYadav0/debounce-fn",
+    "setup": [
+      [
+        "ln",
+        "-sfn",
+        "../../targets/debounce-fn/node_modules",
+        "node_modules"
+      ]
+    ],
+    "runner": "node",
+    "testDirs": [
+      "."
+    ],
+    "testFiles": [
+      "test.js"
+    ],
+    "protectedPaths": [
+      "index.d.ts",
+      "index.test-d.ts",
+      "readme.md",
+      "license"
+    ],
+    "sonar": {
+      "organization": "0prashantyadav0",
+      "projectKey": "0PrashantYadav0_debounce-fn"
+    },
+    "jitterMs": 80,
+    "iterationsPerCycle": 10,
+    "verifyRuns": 25,
+    "maxAttempts": 3
+  }
+]

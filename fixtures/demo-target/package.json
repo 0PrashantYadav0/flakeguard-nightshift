@@ -1,0 +1,13 @@
+{
+  "name": "demo-order-service",
+  "version": "1.0.0",
+  "description": "A small in-memory order service.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\""
+  }
+}

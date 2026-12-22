@@ -1,0 +1,22 @@
+{
+  "name": "demo-order-service",
+  "path": ".",
+  "baseBranch": "main",
+  "prRepo": null,
+  "setup": [],
+  "runner": "node",
+  "testDirs": [
+    "."
+  ],
+  "testFiles": [
+    "test/**/*.test.ts"
+  ],
+  "protectedPaths": [
+    "flakeguard.json"
+  ],
+  "sonar": null,
+  "jitterMs": 100,
+  "iterationsPerCycle": 10,
+  "verifyRuns": 25,
+  "maxAttempts": 2
+}
