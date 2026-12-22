@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Finding, GateResult, TargetConfig } from './contracts.ts';
 import { run as execRun } from './exec.ts';
+import { isProtected } from './guard.ts';
 import { redact, sha256 } from './store.ts';
 
 const HOST = 'https://sonarcloud.io';
@@ -61,11 +62,13 @@ function client(token: string | undefined, fetchFn: typeof fetch): Api {
   };
 }
 
-function toFinding(issue: Issue, projectKey: string, target: string): Finding | null {
+function toFinding(issue: Issue, projectKey: string, { name: target, protectedPaths }: TargetConfig): Finding | null {
   const prefix = `${projectKey}:`;
   if (!issue.component.startsWith(prefix)) return null;
   const file = issue.component.slice(prefix.length);
   if (file.startsWith('/') || file.split('/').includes('..') || TEST_FILE.test(file)) return null;
+  // The guard would refuse any fix there, so do not spend attempts on one.
+  if (isProtected(file, protectedPaths)) return null;
   return {
     id: `${target}-sonar-${sha256(issue.key).slice(0, 12)}`,
     target,
@@ -101,7 +104,7 @@ export async function fetchIssues(
     page = await api('api/issues/search', { ...base, types: 'BUG,VULNERABILITY' }, IssuePage);
   }
   return page.issues
-    .map((issue) => toFinding(issue, projectKey, target.name))
+    .map((issue) => toFinding(issue, projectKey, target))
     .filter((finding) => finding !== null)
     .slice(0, MAX_FINDINGS);
 }

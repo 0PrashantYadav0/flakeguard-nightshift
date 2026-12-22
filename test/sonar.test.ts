@@ -30,12 +30,14 @@ function fakeFetch(route: Route, seen: URL[] = []): typeof fetch {
   };
 }
 
-test('fetches reliability and security issues outside tests, at most 20', async () => {
+test('fetches reliability and security issues outside tests and protected files, at most 20', async () => {
   const issues = [
     issue('t1', 'test/a.ts'),
     issue('t2', 'src/a.spec.ts'),
     issue('t3', 'test.js'),
     issue('t4', 'packages/a/test.mjs'),
+    issue('p1', 'package.json'),
+    issue('p2', '.github/workflows/main.yml'),
     ...Array.from({ length: 25 }, (_, i) => issue(`k${i}`, `src/f${i}.ts`)),
   ];
   const seen: URL[] = [];

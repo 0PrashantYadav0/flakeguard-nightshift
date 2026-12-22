@@ -138,7 +138,7 @@ function parsePatch(patch: string): Map<string, FilePatch> {
 }
 
 // Case-folded because macOS file systems are.
-function isProtected(path: string, extra: string[]): boolean {
+export function isProtected(path: string, extra: string[]): boolean {
   const lower = path.toLowerCase();
   const segments = lower.split('/');
   const name = segments.at(-1) ?? '';
