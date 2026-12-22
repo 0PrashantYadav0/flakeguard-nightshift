@@ -142,6 +142,21 @@ With SonarQube set up, a shift also queues up to 20 reliability and security iss
 ## Results of the recorded night
 
 <!-- RESULTS -->
+Log: [`runs/shift-2026-12-22-718a4ff8/night-shift.log`](runs/shift-2026-12-22-718a4ff8/night-shift.log).
+
+**Partial.** This was written 5 hours in, with the shift still running and due to end at 02:50 IST. The laptop was on battery at 9%, so the log was saved early in case it died.
+
+So far: 2,817 suite runs, 120,192 test executions, 9 flaky tests found, 6 fixes opened as draft pull requests, 3 given up on after three attempts.
+
+| Test | Attempts | Draft PR |
+| --- | --- | --- |
+| returns a promise that is resolved in a random range of time | 1 | [delay #2](https://github.com/0PrashantYadav0/delay/pull/2) |
+| resolution can be aborted with an AbortSignal | 1 | [delay #1](https://github.com/0PrashantYadav0/delay/pull/1) |
+| calling the debounced function from inside the input function | 1 | [debounce-fn #3](https://github.com/0PrashantYadav0/debounce-fn/pull/3) |
+| `maxWait` uses the latest arguments and `this` | 2 | [debounce-fn #2](https://github.com/0PrashantYadav0/debounce-fn/pull/2) |
+| multiple calls | 2 | [p-debounce #2](https://github.com/0PrashantYadav0/p-debounce/pull/2) |
+| `wait` and `maxWait` are the same | 1 | [debounce-fn #1](https://github.com/0PrashantYadav0/debounce-fn/pull/1) |
+<!-- /RESULTS -->
 
 ## How it was built
 
