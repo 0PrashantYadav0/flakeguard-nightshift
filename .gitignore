@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+workspaces/
+state/
+coverage/
+dist/
+.planning/
+video/
+.tirion/
+.DS_Store
+*.log.tmp
