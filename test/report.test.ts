@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { ShiftState, type AttemptRecord, type TaskRecord } from '../src/contracts.ts';
+import { buildReport, writeReport } from '../src/report.ts';
+
+const AT = '2026-12-22T00:00:00.000Z';
+const context = { logPath: 'state/x/night-shift.log', chain: { ok: true, events: 2 } };
+
+function attempt(over: Partial<AttemptRecord> = {}): AttemptRecord {
+  return {
+    attempt: 1,
+    contract: { findingId: 'a', rootCause: 'late listener', strategy: 'attach first', allowedFiles: ['src/a.ts'], confidence: 'high' },
+    patch: {
+      outcome: 'patched', sessionId: 's', commitSha: 'abc', summary: 'done', filesChanged: ['src/a.ts'],
+      inputTokens: 1200, outputTokens: 300, costUsd: 0.5, durationMs: 1,
+    },
+    gates: [{ name: 'guard', status: 'pass', detail: 'clean' }],
+    accepted: true,
+    reason: 'approved',
+    startedAt: AT,
+    endedAt: AT,
+    ...over,
+  };
+}
+
+function task(id: string, status: TaskRecord['status'], attempts: AttemptRecord[], title = id): TaskRecord {
+  return {
+    id,
+    status,
+    attempts,
+    prUrl: status === 'shipped' ? 'https://github.com/o/r/pull/1' : null,
+    finding: {
+      id, kind: 'flaky', title, file: 'test/a.test.ts', testName: 't', line: 1, evidence: 'e',
+      failures: 3, runs: 10, failSeeds: [1], rule: null, sonarKey: null,
+    },
+  };
+}
+
+function state(tasks: TaskRecord[], over: Partial<ShiftState> = {}): ShiftState {
+  return ShiftState.parse({
+    shiftId: 'x', mode: 'live', target: 'orders', startedAt: AT, deadline: AT, status: 'finished', cycle: 1,
+    nextSeed: 11, soakRuns: 1000, testExecutions: 25_000, recoveries: [], tasks, endedAt: '2026-12-22T06:12:00.000Z',
+    ...over,
+  });
+}
+
+const cheat = attempt({
+  accepted: false,
+  reason: 'guard rejected the diff',
+  gates: [{ name: 'guard', status: 'fail', detail: 'src/a.ts:4 sleep added <script>alert(1)</script>' }],
+});
+
+const busy = state(
+  [
+    task('a', 'shipped', [cheat, attempt({ attempt: 2 })]),
+    task('b', 'quarantined', [
+      attempt({
+        accepted: false,
+        reason: 'soak failed',
+        patch: null,
+        gates: [
+          { name: 'soak', status: 'fail', detail: 'still flaky' },
+          { name: 'sonar', status: 'skipped', detail: 'no SONAR_TOKEN' },
+        ],
+      }),
+    ]),
+    task('c', 'deferred', []),
+  ],
+  { recoveries: [{ at: AT, taskId: 'a', step: 'tirion_fix', stepsSkipped: 3 }] },
+);
+
+const speechWords = (speech: string): number => speech.split(/\s+/).length;
+
+test('has the four sections in order, real numbers and receipts', () => {
+  const { html, markdown } = buildReport(busy, context);
+  for (const output of [html, markdown]) {
+    const order = ['25,000', 'Shipped while you slept', 'Caught cheating and refused to ship', 'What went wrong / needs you'];
+    const positions = order.map((part) => output.indexOf(part));
+    assert.ok(positions.every((p) => p >= 0));
+    assert.deepEqual(positions, positions.toSorted((a, b) => a - b));
+    for (const part of ['1 fix shipped', 'https://github.com/o/r/pull/1', 'sleep added', 'Skipped sonar gate', 'tirion_fix', '6h 12m', '$1.00']) {
+      assert.ok(output.includes(part), part);
+    }
+  }
+  assert.match(html, /REFUSED by guard/);
+});
+
+test('escapes content and makes no external requests', () => {
+  const { html, markdown } = buildReport(busy, context);
+  assert.ok(!html.includes('<script'));
+  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(!markdown.includes('<script'));
+  assert.doesNotMatch(html, /<link|<img|@import|url\(|src=/);
+  assert.ok(html.includes('prefers-color-scheme:dark'));
+});
+
+test('states zero shipped plainly and never prints an invented cost', () => {
+  const empty = buildReport(state([]), { ...context, chain: null });
+  assert.match(empty.html, /<h1>Nothing shipped overnight\.<\/h1>/);
+  assert.match(empty.markdown, /^# Nothing shipped overnight\./);
+  assert.match(empty.html, /not metered/);
+  assert.doesNotMatch(empty.html + empty.markdown + empty.speech, /\$\d/);
+  assert.match(empty.markdown, /chain was not checked/);
+});
+
+test('mixes metered and unmetered cost honestly, and flags a broken chain', () => {
+  const unknown = attempt({ patch: { ...attempt().patch!, costUsd: null } });
+  const { markdown } = buildReport(state([task('a', 'shipped', [attempt(), unknown])]), {
+    ...context,
+    chain: { ok: false, events: 4 },
+  });
+  assert.match(markdown, /\$0\.50 \+ 1 not metered/);
+  assert.match(markdown, /Cost not metered for 1 Tirion run\./);
+  assert.match(markdown, /BROKEN/);
+});
+
+test('the speech is 110 to 125 words in quiet, busy and large shifts', () => {
+  const many = Array.from({ length: 30 }, (_, i) => task(`t${i}`, 'shipped', [cheat, attempt()]));
+  const crashed = state(many, { recoveries: busy.recoveries });
+  for (const shift of [state([]), busy, crashed, state([task('a', 'shipped', [attempt()])])]) {
+    const words = speechWords(buildReport(shift, context).speech);
+    assert.ok(words >= 110 && words <= 125, `${words} words`);
+  }
+});
+
+test('writeReport writes the files and voices them when say works', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'fg-report-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const commands: string[] = [];
+  const ok = { signal: null, stdout: '', stderr: '', timedOut: false, durationMs: 1 };
+  const written = await writeReport(busy, dir, {
+    run: async (argv) => {
+      commands.push(argv[0] ?? '');
+      if (argv[0] === 'afconvert') writeFileSync(argv.at(-1) ?? '', 'audio');
+      return { ...ok, code: 0 };
+    },
+  });
+  assert.deepEqual(commands, ['say', 'afconvert']);
+  assert.equal(written.audioPath, join(dir, 'morning-report.m4a'));
+  assert.match(readFileSync(written.htmlPath, 'utf8'), /^<!doctype html>/);
+  assert.ok(existsSync(written.markdownPath));
+
+  const silent = await writeReport(busy, dir, {
+    run: async () => {
+      throw new Error('spawn say ENOENT');
+    },
+  });
+  assert.equal(silent.audioPath, null);
+  assert.equal(existsSync(join(dir, 'morning-report.m4a')), false);
+});
