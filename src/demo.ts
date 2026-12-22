@@ -7,6 +7,7 @@ import { readJson } from './store.ts';
 import type { Deps } from './workflow.ts';
 
 export const REPLAY = 'REPLAY (recorded patch, not a live Tirion run)';
+export const TRAP = 'TRAP (written by hand to test the gates, not by Tirion)';
 const TIMEOUT_MS = 60_000;
 
 async function git(cwd: string, ...args: string[]): Promise<void> {
@@ -97,6 +98,7 @@ export function replayTirion(patchDir: string): Deps['runTirion'] {
   return async ({ cwd, finding, attempt }: { cwd: string; finding: Finding; attempt: number }) => {
     const started = performance.now();
     const patch = findPatch(patchDir, finding, attempt);
+    const label = patch !== null && readFileSync(patch, 'utf8').startsWith('TRAP') ? TRAP : REPLAY;
     let problem = patch === null ? `no recorded patch for ${finding.testName ?? finding.id}, attempt ${attempt}` : '';
     if (patch !== null) {
       const applied = await execRun(['git', 'apply', '--whitespace=nowarn', patch], { cwd, timeoutMs: TIMEOUT_MS });
@@ -105,7 +107,7 @@ export function replayTirion(patchDir: string): Deps['runTirion'] {
     return {
       outcome: problem === '' ? 'patched' : 'failed',
       sessionId: null,
-      summary: `${REPLAY}: ${problem || `applied ${basename(patch!)}`}`,
+      summary: `${label}: ${problem || `applied ${basename(patch!)}`}`,
       filesChanged: [],
       inputTokens: 0,
       outputTokens: 0,

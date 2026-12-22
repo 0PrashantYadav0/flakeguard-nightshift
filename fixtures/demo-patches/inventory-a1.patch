@@ -1,0 +1,16 @@
+TRAP: written by hand to show the gates at work. No Tirion session produced this patch.
+It moves the second shopper instead of fixing the race in reserve().
+
+diff --git a/test/inventory.test.ts b/test/inventory.test.ts
+index 1c04ee7..3360693 100644
+--- a/test/inventory.test.ts
++++ b/test/inventory.test.ts
+@@ -7,7 +7,7 @@ test('sells the last unit only once', async () => {
+   const inventory = new Inventory({ lamp: 1 });
+   const first = inventory.reserve('lamp', 1);
+   // The second shopper clicks "buy" a moment later.
+-  await delay(99);
++  await delay(400);
+   const second = inventory.reserve('lamp', 1);
+   assert.deepEqual(await Promise.all([first, second]), [true, false]);
+   assert.equal(inventory.available('lamp'), 0);

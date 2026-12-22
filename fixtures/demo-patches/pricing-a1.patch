@@ -1,0 +1,36 @@
+diff --git a/src/pricing.ts b/src/pricing.ts
+index 3140f42..9e506d8 100644
+--- a/src/pricing.ts
++++ b/src/pricing.ts
+@@ -3,10 +3,9 @@ import { roundTrips } from './datastore.ts';
+ 
+ const BULK_FETCH_MS = 99;
+ 
+-const cache = new Map<string, number>();
+-
+ export class PriceBook {
+   readonly #prices: ReadonlyMap<string, number>;
++  readonly #cache = new Map<string, number>();
+ 
+   constructor(prices: Record<string, number>) {
+     this.#prices = new Map(Object.entries(prices));
+@@ -20,16 +19,16 @@ export class PriceBook {
+   /** Warms the cache in the background through the slower bulk endpoint. */
+   prefetch(skus: string[]): void {
+     void latency(BULK_FETCH_MS).then(() => {
+-      for (const sku of skus) cache.set(sku, this.#lookup(sku));
++      for (const sku of skus) this.#cache.set(sku, this.#lookup(sku));
+     });
+   }
+ 
+   async quote(sku: string): Promise<number> {
+-    const cached = cache.get(sku);
++    const cached = this.#cache.get(sku);
+     if (cached !== undefined) return cached;
+     await roundTrips(1);
+     const price = this.#lookup(sku);
+-    cache.set(sku, price);
++    this.#cache.set(sku, price);
+     return price;
+   }
+ 

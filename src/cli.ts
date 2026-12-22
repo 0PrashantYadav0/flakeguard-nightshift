@@ -41,7 +41,7 @@ const places = (demo: boolean) => {
 function wire(demo: boolean): Deps {
   const { lessons } = places(demo);
   return {
-    model: demo ? demoModel({ filesFor: (header) => patchedFiles(DEMO_PATCHES, header as unknown as Recorded) }) : liveModel(),
+    model: demo ? demoModel({ filesFor: (header) => patchedFiles(DEMO_PATCHES, { ...header, id: header.findingId } as Recorded) }) : liveModel(),
     now: () => new Date(),
     soakOnce,
     addRun,

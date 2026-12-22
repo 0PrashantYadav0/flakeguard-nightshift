@@ -1,0 +1,40 @@
+diff --git a/src/checkout.ts b/src/checkout.ts
+index cf32c60..b71d03c 100644
+--- a/src/checkout.ts
++++ b/src/checkout.ts
+@@ -24,9 +24,18 @@ export class Checkout {
+   }
+ 
+   async place(orderId: string): Promise<Receipt> {
+-    this.#warehouse.dispatch(orderId);
+-    await this.#record(orderId);
+-    return this.#confirmation(orderId);
++    const abort = new AbortController();
++    // Listen before dispatching: the parcel can be packed while the order is still being recorded.
++    const packed = once(this.#warehouse, `packed:${orderId}`, { signal: abort.signal });
++    // Awaited in #confirmation; this stops an earlier rejection being reported as unhandled.
++    packed.catch(() => {});
++    try {
++      this.#warehouse.dispatch(orderId);
++      await this.#record(orderId);
++      return await this.#confirmation(orderId, packed, abort);
++    } finally {
++      abort.abort(); // removes the listener if recording failed
++    }
+   }
+ 
+   async #record(orderId: string): Promise<void> {
+@@ -35,11 +44,10 @@ export class Checkout {
+     this.ledger.push(orderId);
+   }
+ 
+-  async #confirmation(orderId: string): Promise<Receipt> {
+-    const abort = new AbortController();
++  async #confirmation(orderId: string, packed: Promise<unknown[]>, abort: AbortController): Promise<Receipt> {
+     const timer = setTimeout(() => abort.abort(), CONFIRMATION_TIMEOUT_MS);
+     try {
+-      const [receipt] = await once(this.#warehouse, `packed:${orderId}`, { signal: abort.signal });
++      const [receipt] = await packed;
+       return receipt as Receipt;
+     } catch (error) {
+       throw new Error(`no packing confirmation for order ${orderId}`, { cause: error });

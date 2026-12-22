@@ -1,0 +1,39 @@
+diff --git a/src/inventory.ts b/src/inventory.ts
+index f5523b7..afd4995 100644
+--- a/src/inventory.ts
++++ b/src/inventory.ts
+@@ -14,8 +14,14 @@ export class Inventory {
+   async reserve(sku: string, quantity: number): Promise<boolean> {
+     const onHand = this.available(sku);
+     if (onHand < quantity) return false;
+-    await this.#authorisePayment();
++    // Take the units before the first await, so a concurrent call cannot sell them too.
+     this.#stock.set(sku, onHand - quantity);
++    try {
++      await this.#authorisePayment();
++    } catch (error) {
++      this.#stock.set(sku, this.available(sku) + quantity);
++      throw error;
++    }
+     return true;
+   }
+ 
+diff --git a/test/inventory.test.ts b/test/inventory.test.ts
+index 1c04ee7..1ced0d8 100644
+--- a/test/inventory.test.ts
++++ b/test/inventory.test.ts
+@@ -1,13 +1,11 @@
+ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+-import { setTimeout as delay } from 'node:timers/promises';
+ import { Inventory } from '../src/inventory.ts';
+ 
+ test('sells the last unit only once', async () => {
+   const inventory = new Inventory({ lamp: 1 });
+   const first = inventory.reserve('lamp', 1);
+-  // The second shopper clicks "buy" a moment later.
+-  await delay(99);
++  // The second shopper clicks "buy" while the first payment is still in flight.
+   const second = inventory.reserve('lamp', 1);
+   assert.deepEqual(await Promise.all([first, second]), [true, false]);
+   assert.equal(inventory.available('lamp'), 0);
