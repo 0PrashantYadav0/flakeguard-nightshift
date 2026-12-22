@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,6 +31,7 @@ async function fixture(t: TestContext) {
     setup: [[process.execPath, '-e', "require('node:fs').appendFileSync('.git-setup.log', 'x')"]],
     runner: 'node',
     testDirs: ['.'],
+    testFiles: ['test.js'],
     protectedPaths: [],
     sonar: null,
     jitterMs: 0,
@@ -47,35 +50,35 @@ test('git throws on a non-zero exit', async () => {
 
 test('createWorktree branches from base, runs setup once and reuses the worktree', async (t) => {
   const { repo, root, target } = await fixture(t);
-  const first = await createWorktree(target, 'lost-event', 1, root);
-  assert.equal(first.path, join(root, 'workspaces', 'tasks', 'lost-event-a1'));
-  assert.equal(first.branch, 'flakeguard/lost-event-a1');
+  const first = await createWorktree(target, 'lost-event', 1, 's1', root);
+  assert.equal(first.path, join(root, 'workspaces', 'tasks', 'lost-event-s1-a1'));
+  assert.equal(first.branch, 'flakeguard/lost-event-s1-a1');
   assert.equal(first.baseSha, (await git(repo, 'rev-parse', 'main')).trim());
-  assert.deepEqual(await createWorktree(target, 'lost-event', 1, root), first);
+  assert.deepEqual(await createWorktree(target, 'lost-event', 1, 's1', root), first);
   assert.equal(setupLog(first.path), 'x');
 
   await removeWorktree(target, first.path);
   assert.equal(existsSync(first.path), false);
-  await createWorktree(target, 'lost-event', 1, root);
+  await createWorktree(target, 'lost-event', 1, 's1', root);
   assert.equal(setupLog(first.path), 'x');
 });
 
 test('a failing setup throws and is retried on the next call', async (t) => {
   const { root, target } = await fixture(t);
   const broken = { ...target, setup: [[process.execPath, '-e', 'process.exit(2)']] };
-  await assert.rejects(createWorktree(broken, 'a', 1, root), /setup .* failed \(2\)/);
-  const { path } = await createWorktree(target, 'a', 1, root);
+  await assert.rejects(createWorktree(broken, 'a', 1, 's1', root), /setup .* failed \(2\)/);
+  const { path } = await createWorktree(target, 'a', 1, 's1', root);
   assert.equal(setupLog(path), 'x');
 });
 
 test('createWorktree rebuilds a locked worktree left by a killed add', async (t) => {
   const { repo, root, target } = await fixture(t);
-  const first = await createWorktree({ ...target, setup: [] }, 'a', 1, root);
+  const first = await createWorktree({ ...target, setup: [] }, 'a', 1, 's1', root);
   const adminDir = (await git(first.path, 'rev-parse', '--absolute-git-dir')).trim();
   rmSync(join(adminDir, 'flakeguard-setup-done'));
   await git(repo, 'worktree', 'lock', first.path);
   rmSync(join(first.path, 'a.ts'));
-  await createWorktree(target, 'a', 1, root);
+  await createWorktree(target, 'a', 1, 's1', root);
   assert.equal(existsSync(join(first.path, 'a.ts')), true);
   assert.equal(setupLog(first.path), 'x');
 });
@@ -83,14 +86,17 @@ test('createWorktree rebuilds a locked worktree left by a killed add', async (t)
 test('unsafe task ids are rejected before touching paths', async (t) => {
   const { root, target } = await fixture(t);
   for (const id of ['../x', 'A', 'a/b', '']) {
-    await assert.rejects(createWorktree(target, id, 1, root), /invalid task id/);
-    await assert.rejects(reconcileWorktree(target, id, 1, null, root), /invalid task id/);
+    await assert.rejects(createWorktree(target, id, 1, 's1', root), /invalid task id/);
+    await assert.rejects(reconcileWorktree(target, id, 1, 's1', null, root), /invalid task id/);
+  }
+  for (const key of ['../x', 'A', '']) {
+    await assert.rejects(createWorktree(target, 'a', 1, key, root), /invalid shift key/);
   }
 });
 
 test('commitAll and diffFor report the change and skip scratch and dependencies', async (t) => {
   const { root, target } = await fixture(t);
-  const { path, baseSha } = await createWorktree({ ...target, setup: [] }, 'a', 1, root);
+  const { path, baseSha } = await createWorktree({ ...target, setup: [] }, 'a', 1, 's1', root);
   for (const dir of ['.flakeguard', 'node_modules/x']) {
     mkdirSync(join(path, dir), { recursive: true });
     writeFileSync(join(path, dir, 'f'), 'scratch\n');
@@ -113,7 +119,7 @@ test('commitAll and diffFor report the change and skip scratch and dependencies'
 
 test('reconcileWorktree clears locks and dirt and resets to the checkpoint', async (t) => {
   const { root, target } = await fixture(t);
-  const { path, baseSha } = await createWorktree(target, 'a', 1, root);
+  const { path, baseSha } = await createWorktree(target, 'a', 1, 's1', root);
   writeFileSync(join(path, 'a.ts'), 'export const a = 2;\n');
   const checkpoint = await commitAll(path, 'fix');
   writeFileSync(join(path, 'a.ts'), 'half written');
@@ -123,24 +129,76 @@ test('reconcileWorktree clears locks and dirt and resets to the checkpoint', asy
   const adminDir = (await git(path, 'rev-parse', '--absolute-git-dir')).trim();
   writeFileSync(join(adminDir, 'index.lock'), '');
 
-  const result = await reconcileWorktree(target, 'a', 1, checkpoint, root);
-  assert.deepEqual(result, { removedLocks: 1, dirtyFiles: 2, resetTo: checkpoint });
+  const result = await reconcileWorktree(target, 'a', 1, 's1', checkpoint, root);
+  assert.deepEqual(result, { removedLocks: 1, dirtyFiles: 2, resetTo: checkpoint, killedOrphan: false });
   assert.equal(readFileSync(join(path, 'a.ts'), 'utf8'), 'export const a = 2;\n');
   assert.equal(existsSync(join(path, 'junk.ts')), false);
   assert.equal(existsSync(join(path, 'node_modules', 'dep')), true);
 
-  assert.equal((await reconcileWorktree(target, 'a', 1, null, root)).resetTo, baseSha);
+  assert.equal((await reconcileWorktree(target, 'a', 1, 's1', null, root)).resetTo, baseSha);
   assert.equal(readFileSync(join(path, 'a.ts'), 'utf8'), 'export const a = 1;\n');
 });
 
 test('reconcileWorktree never resets a repository that merely encloses a broken worktree', async (t) => {
   const { repo, target } = await fixture(t);
   // The project root is the repository itself, and the task folder is not a worktree.
-  mkdirSync(join(repo, 'workspaces', 'tasks', 'a-a1'), { recursive: true });
+  mkdirSync(join(repo, 'workspaces', 'tasks', 'a-s1-a1'), { recursive: true });
   writeFileSync(join(repo, 'a.ts'), 'uncommitted work');
-  const result = await reconcileWorktree(target, 'a', 1, null, repo);
+  const result = await reconcileWorktree(target, 'a', 1, 's1', null, repo);
   assert.equal(result.removedLocks, 0);
   assert.equal(readFileSync(join(repo, 'a.ts'), 'utf8'), 'uncommitted work');
+});
+
+test('two shifts never share a worktree or branch for the same task', async (t) => {
+  const { root, target } = await fixture(t);
+  const first = await createWorktree(target, 'a', 1, 's1', root);
+  const second = await createWorktree(target, 'a', 1, 's2', root);
+  assert.notEqual(first.path, second.path);
+  assert.notEqual(first.branch, second.branch);
+});
+
+test('reconcileWorktree removes a stale lock on its own branch ref and no other', async (t) => {
+  const { repo, root, target } = await fixture(t);
+  await createWorktree(target, 'a', 1, 's1', root);
+  const heads = join(repo, '.git', 'refs', 'heads');
+  const own = join(heads, 'flakeguard', 'a-s1-a1.lock');
+  const other = join(heads, 'main.lock');
+  writeFileSync(own, '');
+  writeFileSync(other, '');
+  assert.equal((await reconcileWorktree(target, 'a', 1, 's1', null, root)).removedLocks, 1);
+  assert.deepEqual([existsSync(own), existsSync(other)], [false, true]);
+});
+
+test('reconcileWorktree kills an orphaned agent of this worktree, and only that', async (t) => {
+  const { root, target } = await fixture(t);
+  const { path } = await createWorktree(target, 'a', 1, 's1', root);
+  const pidFile = join(path, '.flakeguard', 'tirion.pid');
+  mkdirSync(join(path, '.flakeguard'));
+  writeFileSync(join(path, '.flakeguard', '.gitignore'), '*\n');
+  const start = async (...args: string[]) => {
+    const script = 'setInterval(() => {}, 1000)';
+    const child = spawn(process.execPath, ['-e', script, '--', ...args], { detached: true, stdio: 'ignore' });
+    t.after(() => child.kill('SIGKILL'));
+    await once(child, 'spawn');
+    writeFileSync(pidFile, `${child.pid}\n`);
+    return child;
+  };
+  const reconcile = () => reconcileWorktree(target, 'a', 1, 's1', null, root, 'agent-double');
+
+  // Another worktree's agent, one whose path merely starts the same, and a reused pid.
+  for (const args of [['agent-double', `${path}0`], ['agent-double', root], ['editor', path]]) {
+    const bystander = await start(...args);
+    assert.equal((await reconcile()).killedOrphan, false, args.join(' '));
+    assert.equal(bystander.kill(0), true);
+    assert.equal(bystander.signalCode, null);
+    assert.equal(existsSync(pidFile), false);
+  }
+
+  const orphan = await start('agent-double', '--cd', path);
+  const exited = once(orphan, 'exit');
+  assert.equal((await reconcile()).killedOrphan, true);
+  assert.deepEqual(await exited, [null, 'SIGKILL']);
+  assert.equal(existsSync(pidFile), false);
 });
 
 function fakeRunner(replies: Partial<RunResult>[]) {

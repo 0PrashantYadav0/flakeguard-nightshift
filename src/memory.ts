@@ -24,12 +24,12 @@ export function rememberRejection(finding: Finding, attempt: number, reason: str
   const log = openVerified(filePath);
   const text = redact(`${finding.title} (${finding.file}), attempt ${attempt} rejected: ${reason}`);
   // A resumed step may record the same rejection again.
-  if (log.list().some((event) => event.content?.text === text)) return;
+  if (log.list().some((event) => event.content?.text === text && event.content.data?.target === finding.target)) return;
   log.append({
     kind: 'lesson',
     scope: SCOPE,
     producer: { id: 'flakeguard', source: 'runtime' },
-    content: { text, data: { findingId: finding.id, file: finding.file, rule: finding.rule, attempt } },
+    content: { text, data: { findingId: finding.id, target: finding.target, file: finding.file, rule: finding.rule, attempt } },
   });
 }
 
@@ -37,7 +37,8 @@ export function recallLessons(finding: Finding, filePath = DEFAULT_PATH): string
   const log = openVerified(filePath);
   return log.list().flatMap((event) => {
     const { text, data } = event.content ?? {};
-    const related = data?.file === finding.file || (finding.rule !== null && data?.rule === finding.rule);
+    const related =
+      data?.target === finding.target && (data?.file === finding.file || (finding.rule !== null && data?.rule === finding.rule));
     const removed = log.isDeleted(event.id) || log.isRedacted(event.id);
     return event.kind === 'lesson' && related && !removed && text !== undefined ? [text] : [];
   });

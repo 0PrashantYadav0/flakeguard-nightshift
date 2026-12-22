@@ -15,9 +15,9 @@ import {
 } from '@future-agi/omega-core';
 import type { AgentWorkflow, AgentWorkflowCheckpoint, JsonObject, ModelProvider } from '@future-agi/omega-core';
 import { z } from 'zod';
-import { SupervisorReply, crewAgent, isModelUnavailable, parseReply } from './agents.ts';
+import { SupervisorReply, crewAgent, crewModel, isModelUnavailable, parseReply } from './agents.ts';
 import { AttemptRecord, AuditVerdict, FixContract, GateResult, PatchResult } from './contracts.ts';
-import type { Finding, ShiftState, TargetConfig, TaskRecord } from './contracts.ts';
+import type { Finding, ShiftState, Tally, TargetConfig, TaskRecord } from './contracts.ts';
 import { readJson, sha256, writeJsonAtomic } from './store.ts';
 
 type Maybe<T> = T | Promise<T>;
@@ -44,22 +44,42 @@ export interface Deps {
   model: ModelProvider;
   now(): Date;
   soakOnce(target: TargetConfig, root: string, seed: number, opts: { testFile?: string }): Maybe<TestRun>;
-  classify(runs: TestRun[]): Maybe<Finding[]>;
+  addRun(tallies: Tally[], targetName: string, run: TestRun): void;
+  classify(tallies: Tally[]): Maybe<Finding[]>;
   fetchIssues(target: TargetConfig, token: string): Maybe<Finding[]>;
   runSonarGate(input: { target: TargetConfig; root: string; token: string; changeKey: string; branch: string }): Maybe<GateResult>;
+  scanBase(input: { target: TargetConfig; token: string }): Maybe<void>;
   git(cwd: string, ...args: string[]): Maybe<unknown>;
-  createWorktree(target: TargetConfig, taskId: string, attempt: number): Maybe<Worktree>;
-  reconcileWorktree(target: TargetConfig, taskId: string, attempt: number, sha: string | null): Maybe<unknown>;
+  createWorktree(target: TargetConfig, taskId: string, attempt: number, shiftKey: string): Maybe<Worktree>;
+  reconcileWorktree(target: TargetConfig, taskId: string, attempt: number, shiftKey: string, sha: string | null): Maybe<Reconciled>;
   commitAll(path: string, message: string): Maybe<string | null>;
   diffFor(path: string, baseSha: string): Maybe<Diff>;
   openDraftPr(input: { target: TargetConfig; path: string; branch: string; title: string; body: string }): Maybe<string>;
   checkDiff(input: Diff & { contract: FixContract; protectedPaths: string[] }): Maybe<GateResult>;
-  buildFixPrompt(finding: Finding, contract: FixContract, brief: string): string;
-  runTirion(input: { cwd: string; prompt: string; model: string; profile: string; timeoutS: number }): Maybe<Omit<PatchResult, 'commitSha'>>;
+  buildFixPrompt(finding: Finding, contract: FixContract, brief: string, target: TargetConfig): string;
+  /** `finding` and `attempt` let the demo's replay pick its recorded patch. */
+  runTirion(input: {
+    cwd: string;
+    prompt: string;
+    model: string;
+    profile: string;
+    timeoutS: number;
+    finding: Finding;
+    attempt: number;
+  }): Maybe<Omit<PatchResult, 'commitSha'>>;
   rememberRejection(finding: Finding, attempt: number, reason: string): Maybe<unknown>;
   recallLessons(finding: Finding): Maybe<string[]>;
   writeReport(state: ShiftState, runDir: string): Maybe<unknown>;
 }
+
+export interface Reconciled {
+  removedLocks: number;
+  dirtyFiles: number;
+  resetTo: string;
+  killedOrphan: boolean;
+}
+
+export type Log = (event: string, message: string, data?: Record<string, unknown>) => void;
 
 export interface Ctx {
   deps: Deps;
@@ -70,6 +90,8 @@ export interface Ctx {
   tirion: { model: string; profile: string; timeoutS: number };
   /** `file::name` of tests already failing on the base branch; they say nothing about a fix. */
   baselineFailures: ReadonlySet<string>;
+  shiftKey: string;
+  log: Log;
 }
 
 export interface AttemptOutcome {
@@ -138,7 +160,7 @@ async function recallPrompt(ctx: Ctx, finding: Finding): Promise<{ prompt: strin
   const sourceFiles = relatedFiles(root, finding.file);
   const lessons = await ctx.deps.recallLessons(finding);
   const sections = [
-    JSON.stringify({ findingId: finding.id, file: finding.file, sourceFiles }),
+    JSON.stringify({ findingId: finding.id, target: finding.target, testName: finding.testName, file: finding.file, sourceFiles }),
     `FINDING\n${JSON.stringify(finding)}`,
     `LESSONS FROM REJECTED ATTEMPTS\n${lessons.join('\n') || 'none'}`,
     ...[finding.file, ...sourceFiles].map((file) => `FILE ${file}\n${excerpt(root, file)}`),
@@ -191,9 +213,9 @@ async function fixWithTirion(ctx: Ctx, dir: string, task: TaskRecord, attempt: n
     brief = reply;
   }
   try {
-    const worktree = await step(dir, 'worktree', () => deps.createWorktree(target, task.id, attempt));
-    const prompt = deps.buildFixPrompt(task.finding, contract, brief);
-    const result = await deps.runTirion({ cwd: worktree.path, prompt, ...ctx.tirion });
+    const worktree = await step(dir, 'worktree', () => deps.createWorktree(target, task.id, attempt, ctx.shiftKey));
+    const prompt = deps.buildFixPrompt(task.finding, contract, brief, target);
+    const result = await deps.runTirion({ cwd: worktree.path, prompt, ...ctx.tirion, finding: task.finding, attempt });
     if (result.outcome !== 'patched') return { ok: false, patch: { ...result, commitSha: null } };
     const commitSha = await deps.commitAll(worktree.path, `fix: ${task.finding.title}`.slice(0, 72));
     const diff = await deps.diffFor(worktree.path, worktree.baseSha);
@@ -236,7 +258,8 @@ async function soakVerify(ctx: Ctx, finding: Finding, root: string): Promise<Gat
     const problem = verifyProblem(ctx, finding, await ctx.deps.soakOnce(ctx.target, root, seed, opts));
     if (problem !== null) return { name: 'soak', status: 'fail', detail: `seed ${seed}: ${problem}` };
   }
-  return { name: 'soak', status: 'pass', detail: `${seeds.length} seeded runs passed, including seeds [${finding.failSeeds.join(', ')}]` };
+  const detail = `${seeds.length}/${seeds.length} seeded runs passed, including seeds [${finding.failSeeds.join(', ')}]`;
+  return { name: 'soak', status: 'pass', detail };
 }
 
 interface Checked {
@@ -272,13 +295,28 @@ async function auditPrompt(ctx: Ctx, dir: string, gates: GateResult[]): Promise<
   ].join('\n\n');
 }
 
+/** A pull request analysis needs an analysed base: once per target per shift, and a failure fails the gate. */
+async function ensureBaseScan(ctx: Ctx, token: string): Promise<void> {
+  const marker = join(ctx.runDir, 'base-scans', `${ctx.target.name}.json`);
+  if (existsSync(marker)) return;
+  try {
+    await ctx.deps.scanBase({ target: ctx.target, token });
+  } catch (error) {
+    ctx.log('sonar', `base scan of ${ctx.target.name} failed`, { error: reasonOf(error) });
+    throw new Error(`base scan failed: ${reasonOf(error)}`);
+  }
+  writeJsonAtomic(marker, { at: ctx.deps.now().toISOString() });
+  ctx.log('sonar', `base scan of ${ctx.target.name} done`);
+}
+
 async function sonarStep(ctx: Ctx, dir: string, task: TaskRecord, attempt: number): Promise<Checked> {
   const { target, sonarToken } = ctx;
-  const result = await gate('sonar', () => {
+  const result = await gate('sonar', async () => {
     if (target.sonar === null) return { name: 'sonar', status: 'skipped', detail: 'no Sonar project configured' };
     if (sonarToken === null) return { name: 'sonar', status: 'skipped', detail: 'SONAR_TOKEN is not set' };
     const worktree = readStep<Worktree>(dir, 'worktree')!;
-    const changeKey = `flakeguard-${task.id}-a${attempt}`;
+    const changeKey = `flakeguard-${task.id}-${ctx.shiftKey}-a${attempt}`;
+    await ensureBaseScan(ctx, sonarToken);
     return ctx.deps.runSonarGate({ target, root: worktree.path, token: sonarToken, changeKey, branch: worktree.branch });
   });
   // A target without a Sonar project has no such gate; a configured one that did not run has not passed.
@@ -316,6 +354,26 @@ function rejection(locked: Locked, fix: Fix | null, checks: (Checked | null)[], 
   return null;
 }
 
+function prBody(dir: string, task: TaskRecord, gates: GateResult[]): string {
+  const contract = readStep<Locked>(dir, 'lock_contract')?.contract;
+  const sha = readStep<Fix>(dir, 'tirion_fix')?.patch.commitSha;
+  const detail = (name: GateResult['name']): string => {
+    const found = gates.find((item) => item.name === name);
+    return found ? `${found.status} (${found.detail})` : 'not run';
+  };
+  const { failures, runs } = task.finding;
+  return [
+    'FlakeGuard opened this pull request. Nobody has reviewed it yet: a human must review it before merging.',
+    `**Root cause:** ${contract?.rootCause}`,
+    `**Strategy:** ${contract?.strategy}`,
+    `**Flake rate before:** ${runs > 0 ? `${failures}/${runs} runs failed` : 'not applicable (static finding)'}`,
+    `**Soak after:** ${detail('soak')}`,
+    `**SonarQube:** ${detail('sonar')}`,
+    `**Auditor:** ${detail('audit')}`,
+    `**Rollback:** \`git revert ${sha}\``,
+  ].join('\n\n');
+}
+
 async function ship(ctx: Ctx, dir: string, task: TaskRecord, gates: GateResult[]): Promise<{ prUrl: string | null; note: string }> {
   const worktree = readStep<Worktree>(dir, 'worktree')!;
   if (ctx.target.prRepo === null) return { prUrl: null, note: `no prRepo configured, branch ${worktree.branch} left local` };
@@ -325,7 +383,7 @@ async function ship(ctx: Ctx, dir: string, task: TaskRecord, gates: GateResult[]
       path: worktree.path,
       branch: worktree.branch,
       title: `fix: ${task.finding.title}`.slice(0, 72),
-      body: gates.map((item) => `- ${item.name}: ${item.status} (${item.detail})`).join('\n'),
+      body: prBody(dir, task, gates),
     }),
   }));
   return { prUrl: url, note: 'draft PR opened' };
@@ -367,7 +425,70 @@ async function decide(ctx: Ctx, dir: string, task: TaskRecord, attempt: number, 
   return { accepted, reason, prUrl, record };
 }
 
-function attemptTools(ctx: Ctx, dir: string, task: TaskRecord, attempt: number): ToolRegistry {
+// Workflow node id to the name in the logs.
+const STEP_NAMES: Record<string, string> = {
+  recall: 'recall',
+  strategist: 'strategist',
+  lock_contract: 'contract',
+  supervisor: 'supervisor',
+  tirion_fix: 'tirion',
+  guard: 'guard',
+  soak_verify: 'soak-verify',
+  sonar_gate: 'sonar',
+  auditor: 'auditor',
+  decide: 'decision',
+};
+
+interface Narrator {
+  start(name: string): void;
+  end(name: string, message: string, data?: Record<string, unknown>): void;
+}
+
+function narrator(ctx: Ctx, task: TaskRecord, attempt: number, previous: string | null): Narrator {
+  let holder = previous;
+  const data = (agent: string, phase: string) => ({ agent, phase, task: task.id, target: ctx.target.name, attempt });
+  return {
+    start(name) {
+      // The contract lock is bookkeeping between two agents, not a party to the handoff.
+      if (name !== 'contract') {
+        if (holder !== null && holder !== name) ctx.log('handoff', `handoff ${holder} -> ${name}`, { from: holder, to: name, task: task.id, attempt });
+        holder = name;
+      }
+      ctx.log(name, `${name} started on ${task.id}`, data(name, 'start'));
+    },
+    end(name, message, extra) {
+      ctx.log(name, `${name} ${message}`, { ...data(name, 'end'), ...extra });
+    },
+  };
+}
+
+/** The end line of a tool step: one short sentence, the facts in the data. */
+function summarize(name: string, result: unknown): [string, Record<string, unknown>] {
+  if (name === 'recall') {
+    const { lessons } = result as { lessons: string[] };
+    return [`found ${lessons.length} lessons`, { lessons: lessons.length }];
+  }
+  if (name === 'contract') {
+    const { ok, reason, contract } = result as Locked;
+    return [ok ? 'locked' : 'rejected', { reason, contract }];
+  }
+  if (name === 'tirion') {
+    const { patch } = result as Fix;
+    const seconds = Math.round(patch.durationMs / 1000);
+    const { sessionId, inputTokens, outputTokens, filesChanged, summary } = patch;
+    const message = `${patch.outcome} ${filesChanged.length} files in ${seconds}s`;
+    return [message, { sessionId, inputTokens, outputTokens, seconds, files: filesChanged, summary }];
+  }
+  if (name === 'decision') {
+    const { accepted, reason, prUrl } = result as Decision;
+    return [accepted ? 'shipped' : 'refused the fix', { accepted, reason, prUrl }];
+  }
+  const { gate: verdict } = result as Checked;
+  const runs = name === 'soak-verify' ? /^\d+\/\d+/.exec(verdict.detail)?.[0] : undefined;
+  return [runs ? `${verdict.status} (${runs})` : verdict.status, { status: verdict.status, detail: verdict.detail }];
+}
+
+function attemptTools(ctx: Ctx, dir: string, task: TaskRecord, attempt: number, tell: Narrator): ToolRegistry {
   const registry = new ToolRegistry();
   const add = (name: string, fields: string[], work: (args: Record<string, string>) => Maybe<unknown>): void => {
     registry.register(
@@ -375,7 +496,15 @@ function attemptTools(ctx: Ctx, dir: string, task: TaskRecord, attempt: number):
         name,
         description: name,
         inputSchema: Object.fromEntries(fields.map((field) => [field, 'string'])),
-        execute: async (args) => (await step(dir, name, () => work(args as Record<string, string>))) as JsonObject,
+        execute: async (args) => {
+          const label = STEP_NAMES[name]!;
+          // A reused step was already reported as skipped.
+          const reused = readStep(dir, name) !== null;
+          if (!reused) tell.start(label);
+          const result = await step(dir, name, () => work(args as Record<string, string>));
+          if (!reused) tell.end(label, ...summarize(label, result));
+          return result as JsonObject;
+        },
       }),
     );
   };
@@ -446,11 +575,28 @@ function outcomeOf(decision: Decision): AttemptOutcome {
 export async function runAttempt(ctx: Ctx, task: TaskRecord, attempt: number): Promise<AttemptOutcome> {
   const dir = attemptDir(ctx.runDir, task.id, attempt);
   const decided = readStep<Decision>(dir, 'decide');
-  if (decided) return outcomeOf(decided);
+  if (decided) {
+    ctx.log('decision', `decision skipped, ${task.id} attempt ${attempt} was already decided`, { task: task.id, attempt, phase: 'skipped' });
+    return outcomeOf(decided);
+  }
   const { at: startedAt } = await step(dir, 'started', () => ({ at: ctx.deps.now().toISOString() }));
   const workflow = attemptWorkflow();
+  const checkpoint = readCheckpoint(dir);
+  const completed = new Set(checkpoint?.completedNodeIds);
+  const reused = Object.keys(STEP_NAMES).filter((id) => completed.has(id) || readStep(dir, id) !== null);
+  for (const id of reused) {
+    const name = STEP_NAMES[id]!;
+    ctx.log(name, `${name} skipped, finished before the interruption`, { agent: name, phase: 'skipped', task: task.id, attempt });
+  }
+  const last = reused.filter((id) => id !== 'lock_contract').at(-1);
+  const tell = narrator(ctx, task, attempt, last ? STEP_NAMES[last]! : null);
+  const model = crewModel(ctx.deps.model, {
+    onStart: (name) => tell.start(name),
+    onAnswer: (name, answer) => tell.end(name, `answered by ${answer.model}`, { ...answer }),
+    onFailure: (name, reason) => tell.end(name, 'got no usable answer', { error: reason }),
+  });
   const runner = new AgentWorkflowRunner({
-    runtime: new OmegaRuntime({ tools: attemptTools(ctx, dir, task, attempt), providers: new ProviderRegistry().register(ctx.deps.model) }),
+    runtime: new OmegaRuntime({ tools: attemptTools(ctx, dir, task, attempt, tell), providers: new ProviderRegistry().register(model) }),
     agents: CREW.map((name) => crewAgent(name).spec),
     journal: false, // the step files are the idempotency record
     onEvent: (event) => {
@@ -458,7 +604,6 @@ export async function runAttempt(ctx: Ctx, task: TaskRecord, attempt: number): P
       writeJsonAtomic(join(dir, 'checkpoint.json'), { workflowRunId: event.workflowRunId, checkpoint: event.checkpoint });
     },
   });
-  const checkpoint = readCheckpoint(dir);
   const input = { input: { taskId: task.id, attempt } };
   const run = checkpoint ? await runner.resume(workflow, input, { checkpoint }) : await runner.run(workflow, input);
   const decision = readStep<Decision>(dir, 'decide');

@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Finding, type TargetConfig } from '../src/contracts.ts';
 import type { RunResult } from '../src/exec.ts';
-import { fetchIssues, runGate, type GateOptions } from '../src/sonar.ts';
+import { fetchIssues, runGate, scanBase, type GateOptions } from '../src/sonar.ts';
 
 const target: TargetConfig = {
   name: 'demo', path: '.', baseBranch: 'main', prRepo: null, setup: [], runner: 'node', testDirs: ['.'],
+  testFiles: ['test.js'],
   protectedPaths: [], sonar: { organization: 'org', projectKey: 'proj' }, jitterMs: 0,
   iterationsPerCycle: 1, verifyRuns: 1, maxAttempts: 1,
 };
@@ -33,6 +34,8 @@ test('fetches reliability and security issues outside tests, at most 20', async 
   const issues = [
     issue('t1', 'test/a.ts'),
     issue('t2', 'src/a.spec.ts'),
+    issue('t3', 'test.js'),
+    issue('t4', 'packages/a/test.mjs'),
     ...Array.from({ length: 25 }, (_, i) => issue(`k${i}`, `src/f${i}.ts`)),
   ];
   const seen: URL[] = [];
@@ -41,6 +44,7 @@ test('fetches reliability and security issues outside tests, at most 20', async 
   assert.equal(found[0]?.file, 'src/f0.ts');
   assert.equal(seen[0]?.searchParams.get('impactSoftwareQualities'), 'RELIABILITY,SECURITY');
   for (const finding of found) Finding.parse(finding);
+  assert.ok(found.every((f) => f.target === 'demo' && f.id.startsWith('demo-sonar-')));
   assert.equal(new Set(found.map((f) => f.id)).size, 20);
 });
 
@@ -92,6 +96,15 @@ test('passes on an OK gate with no new issues, keeping the token in env only', a
   assert.deepEqual(argv.slice(0, 3), ['npx', '-y', '@sonar/scan']);
   assert.ok(argv.includes('-Dsonar.pullrequest.key=7'));
   assert.ok(argv.includes('-Dsonar.pullrequest.base=main'));
+  for (const flag of [
+    '-Dsonar.sources=.',
+    '-Dsonar.tests=.',
+    '-Dsonar.test.inclusions=test.js,**/*.test.*',
+    '-Dsonar.exclusions=test.js,**/*.test.*,node_modules/**,.flakeguard/**,**/*.d.ts,**/*.test-d.ts',
+    '-Dsonar.coverage.exclusions=**',
+  ]) {
+    assert.ok(argv.includes(flag), flag);
+  }
   assert.ok(!argv.join(' ').includes('tok-123456789'));
   assert.deepEqual(env, { SONAR_TOKEN: 'tok-123456789' });
 });
@@ -120,6 +133,34 @@ test('a stale report from an earlier scan is not reused', async (t) => {
   writeFileSync(join(root, '.scannerwork', 'report-task.txt'), 'ceTaskId=old\n');
   assert.equal((await runGate(options)).status, 'fail');
   assert.equal(existsSync(join(root, '.scannerwork')), false);
+});
+
+test('scanBase analyses the base checkout without pull request parameters and throws on failure', async (t) => {
+  const good = setup(t);
+  const baseOpts = ({ root, options }: ReturnType<typeof setup>) => ({
+    target: { ...target, path: root },
+    token: 'tok-123456789',
+    run: options.run,
+    fetch: options.fetch,
+    sleep: options.sleep,
+  });
+  await scanBase(baseOpts(good));
+  const argv = good.calls[0]?.argv ?? [];
+  assert.ok(argv.includes('-Dsonar.sources=.'));
+  assert.ok(!argv.join(' ').includes('pullrequest'));
+  assert.equal(existsSync(join(good.root, '.scannerwork')), false);
+
+  for (const scenario of [{ scanCode: 2 }, { ce: 'FAILED' }, { writeReport: false }]) {
+    await assert.rejects(scanBase(baseOpts(setup(t, scenario))), (error: Error) => {
+      return /base analysis of demo failed/.test(error.message) && !error.message.includes('tok-123456789');
+    });
+  }
+
+  const elsewhere = setup(t);
+  mkdirSync(join(elsewhere.root, '.git'));
+  writeFileSync(join(elsewhere.root, '.git', 'HEAD'), 'ref: refs/heads/feature\n');
+  await assert.rejects(scanBase(baseOpts(elsewhere)), /is on feature, not main/);
+  assert.equal(elsewhere.calls.length, 0);
 });
 
 test('is skipped without a token or a Sonar project', async (t) => {

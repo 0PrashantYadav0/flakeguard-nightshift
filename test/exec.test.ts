@@ -74,6 +74,27 @@ test('escalates to SIGKILL when SIGTERM is ignored', async () => {
   assert.ok(result.durationMs >= 5000);
 });
 
+test('onSpawn receives the pid, and a throwing onSpawn kills the child', async () => {
+  let seen: number | undefined;
+  const result = await run([process.execPath, '-e', 'console.log(process.pid)'], {
+    cwd,
+    timeoutMs: 5000,
+    onSpawn: (pid) => {
+      seen = pid;
+    },
+  });
+  assert.equal(seen, Number(result.stdout));
+
+  const forever = run([process.execPath, '-e', 'setInterval(() => {}, 1000)'], {
+    cwd,
+    timeoutMs: 5000,
+    onSpawn: () => {
+      throw new Error('cannot record');
+    },
+  });
+  await assert.rejects(forever, /cannot record/);
+});
+
 test('rejects when the program cannot be spawned', async () => {
   await assert.rejects(run(['flakeguard-no-such-program'], { cwd, timeoutMs: 1000 }), { code: 'ENOENT' });
 });

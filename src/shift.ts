@@ -1,23 +1,28 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { isModelUnavailable, scoutOrder } from './agents.ts';
-import { Finding, ShiftState, TargetConfig } from './contracts.ts';
-import type { TaskRecord } from './contracts.ts';
+import { crewModel, isModelUnavailable, scoutOrder } from './agents.ts';
+import { Finding, ShiftState, Tally } from './contracts.ts';
+import type { TargetConfig, TaskRecord } from './contracts.ts';
 import { appendJsonl, createLogger, readJson, writeJsonAtomic } from './store.ts';
 import { attemptDir, readCheckpoint, readStep, runAttempt, testKey } from './workflow.ts';
-import type { Ctx, Deps, TestRun } from './workflow.ts';
+import type { Ctx, Deps, Log } from './workflow.ts';
 
 const HEARTBEAT_MS = 4 * 60_000;
 const MAX_BROKEN_SOAKS = 10;
 
 export interface ShiftOptions {
-  /** `path` is absolute. */
-  target: TargetConfig;
+  /** Every `path` is absolute. */
+  targets: TargetConfig[];
   hours: number;
   demo: boolean;
+  /** Finish once the queue has been worked instead of soaking to the deadline. */
+  untilIdle?: boolean;
   stateDir: string;
+  /** The readable logs and the report go to `<runsDir>/<shiftId>`. */
+  runsDir: string;
+  /** Appended to every log line, to label a replay. */
+  banner?: string;
   sonarToken: string | null;
   tirion: Ctx['tirion'];
 }
@@ -31,13 +36,17 @@ export function currentRunDir(stateDir: string): string | null {
 
 export const readState = (runDir: string): ShiftState | null => readJson(join(runDir, 'state.json'), ShiftState);
 
+// `counted` is the last seed tallied per target, saved with the tallies so a crash cannot count a seed twice.
+const Tallies = z.object({ counted: z.record(z.string(), z.int()), tallies: z.array(Tally) });
+
 interface Shift {
   options: ShiftOptions;
   deps: Deps;
   state: ShiftState;
   runDir: string;
-  runs: TestRun[];
-  logger: ReturnType<typeof createLogger>;
+  logDir: string;
+  soaked: z.output<typeof Tallies>;
+  log: Log;
   brokenSoaks: number;
 }
 
@@ -46,30 +55,11 @@ const reasonOf = (error: unknown): string => (error instanceof Error ? error.mes
 const timeLeft = (shift: Shift): boolean => shift.deps.now() < new Date(shift.state.deadline);
 const halted = (shift: Shift): boolean => !timeLeft(shift) || shift.brokenSoaks >= MAX_BROKEN_SOAKS;
 
-function readRuns(runDir: string): TestRun[] {
-  let text: string;
-  try {
-    text = readFileSync(join(runDir, 'runs.jsonl'), 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw error;
-  }
-  const runs: TestRun[] = [];
-  for (const line of text.split('\n')) {
-    try {
-      runs.push(JSON.parse(line) as TestRun);
-    } catch {
-      // A kill can tear the last line; that run is simply not counted.
-    }
-  }
-  return runs;
-}
-
 function newShift(options: ShiftOptions, now: Date): ShiftState {
   return {
     shiftId: `shift-${now.toISOString().slice(0, 10)}-${randomUUID().slice(0, 8)}`,
     mode: options.demo ? 'demo' : 'live',
-    target: options.target.name,
+    targets: options.targets.map((target) => target.name),
     startedAt: now.toISOString(),
     deadline: new Date(now.getTime() + options.hours * 3_600_000).toISOString(),
     status: 'running',
@@ -83,16 +73,27 @@ function newShift(options: ShiftOptions, now: Date): ShiftState {
   };
 }
 
-function contextFor(shift: Shift): Ctx {
-  const { options, deps, runDir, runs } = shift;
-  const baselineFailures = new Set(runs.flatMap((run) => run.results.filter((result) => !result.passed).map(testKey)));
-  return { deps, target: options.target, runDir, sonarToken: options.sonarToken, tirion: options.tirion, baselineFailures };
+const shiftKeyOf = (state: ShiftState): string => state.shiftId.slice(-8);
+
+function targetOf(shift: Shift, task: TaskRecord): TargetConfig {
+  const target = shift.options.targets.find((item) => item.name === task.finding.target);
+  if (!target) throw new Error(`no target named ${task.finding.target}`);
+  return target;
+}
+
+function contextFor(shift: Shift, target: TargetConfig): Ctx {
+  const { options, deps, runDir, soaked, state, log } = shift;
+  const failed = soaked.tallies.filter((tally) => tally.target === target.name && tally.failures > 0);
+  const baselineFailures = new Set(failed.map(testKey));
+  const { sonarToken, tirion } = options;
+  return { deps, target, runDir, sonarToken, tirion, baselineFailures, shiftKey: shiftKeyOf(state), log };
 }
 
 async function recoverTask(shift: Shift, task: TaskRecord | undefined): Promise<void> {
-  const { deps, options, logger, state } = shift;
+  const { deps, log, state } = shift;
   let step: string | null = null;
   let stepsSkipped = 0;
+  let repaired = { removedLocks: 0, dirtyFiles: 0, killedOrphan: false };
   if (task) {
     const attempt = task.attempts.length + 1;
     const dir = attemptDir(shift.runDir, task.id, attempt);
@@ -103,81 +104,117 @@ async function recoverTask(shift: Shift, task: TaskRecord | undefined): Promise<
     if (worktree) {
       const sha = readStep<{ patch: { commitSha: string | null } }>(dir, 'tirion_fix')?.patch.commitSha ?? worktree.baseSha;
       try {
-        await deps.reconcileWorktree(options.target, task.id, attempt, sha);
+        repaired = await deps.reconcileWorktree(targetOf(shift, task), task.id, attempt, shiftKeyOf(state), sha);
       } catch (error) {
-        logger.log('reconcile_failed', `${task.id}: ${reasonOf(error)}`);
+        log('reconcile_failed', `${task.id}: ${reasonOf(error)}`);
       }
     }
   }
   state.recoveries.push({ at: deps.now().toISOString(), taskId: task?.id ?? null, step, stepsSkipped });
-  const where = task ? `${task.id} at ${step}` : 'the shift between tasks';
-  logger.log('recovered', `RECOVERED resuming ${where}; ${stepsSkipped} finished steps skipped`);
+  const where = task ? `${task.id} at ${step}` : 'the shift at soak';
+  const { removedLocks, dirtyFiles, killedOrphan } = repaired;
+  const orphan = killedOrphan ? ', orphaned Tirion stopped' : '';
+  log(
+    'recovered',
+    `RECOVERED resuming ${where}; ${stepsSkipped} finished steps skipped, ${removedLocks} stale locks removed, ${dirtyFiles} dirty files reset${orphan}`,
+    { task: task?.id ?? null, step, stepsSkipped, ...repaired },
+  );
 }
+
+const sameNames = (a: string[], b: string[]): boolean => a.length === b.length && a.toSorted().join() === b.toSorted().join();
 
 async function openShift(options: ShiftOptions, deps: Deps): Promise<Shift> {
   const previousDir = currentRunDir(options.stateDir);
   const previous = previousDir ? readState(previousDir) : null;
-  const resumed = previous?.status === 'running' && previous.target === options.target.name;
+  const names = options.targets.map((target) => target.name);
+  const resumed = previous?.status === 'running' && sameNames(previous.targets, names);
   const state = resumed ? previous : newShift(options, deps.now());
   const runDir = join(options.stateDir, state.shiftId);
-  const shift: Shift = { options, deps, state, runDir, runs: readRuns(runDir), logger: createLogger(runDir), brokenSoaks: 0 };
+  const logDir = join(options.runsDir, state.shiftId);
+  const logger = createLogger(logDir);
+  const suffix = options.banner ? ` [${options.banner}]` : '';
+  const log: Log = (event, message, data) => logger.log(event, `${message}${suffix}`, data);
+  const soaked = readJson(join(runDir, 'tallies.json'), Tallies) ?? { counted: {}, tallies: [] };
+  const shift: Shift = { options, deps, state, runDir, logDir, soaked, log, brokenSoaks: 0 };
   if (resumed) {
     await recoverTask(shift, state.tasks.find((task) => task.status === 'running'));
   } else {
-    shift.logger.log('shift_start', `${state.mode} shift on ${state.target} until ${state.deadline}`);
+    shift.log('shift_start', `${state.mode} shift on ${state.targets.join(', ')} until ${state.deadline}`);
   }
   save(shift);
   writeJsonAtomic(join(options.stateDir, 'current.json'), { shiftId: state.shiftId });
   return shift;
 }
 
+async function soakTarget(shift: Shift, target: TargetConfig, seed: number): Promise<void> {
+  const { state, deps, soaked, log } = shift;
+  // Already tallied before a crash.
+  if (seed <= (soaked.counted[target.name] ?? 0)) return;
+  const where = `${target.name} seed ${seed}`;
+  try {
+    const started = performance.now();
+    const run = await deps.soakOnce(target, target.path, seed, {});
+    const durationMs = Math.round(performance.now() - started);
+    deps.addRun(soaked.tallies, target.name, run);
+    soaked.counted[target.name] = seed;
+    writeJsonAtomic(join(shift.runDir, 'tallies.json'), soaked);
+    const failed = run.results.filter((result) => !result.passed).map(testKey);
+    const line = { target: target.name, seed, tests: run.results.length, failed, crashed: run.crashed, durationMs };
+    appendJsonl(join(shift.runDir, 'runs.jsonl'), line);
+    state.soakRuns += 1;
+    state.testExecutions += run.results.length;
+    shift.brokenSoaks = run.crashed ? shift.brokenSoaks + 1 : 0;
+    const crashed = run.crashed ? ', crashed' : '';
+    log('soak', `${where}: ${run.results.length} tests, ${failed.length} failures${crashed}`, line);
+  } catch (error) {
+    shift.brokenSoaks += 1;
+    log('soak_error', `${where}: ${reasonOf(error)}`);
+  }
+}
+
+/** Every target gets its iterations, all drawing on the same seed sequence. */
 async function soakCycle(shift: Shift): Promise<void> {
-  const { state, deps, options, logger } = shift;
-  for (let i = 0; i < options.target.iterationsPerCycle && !halted(shift); i += 1) {
+  const { state, options } = shift;
+  const rounds = Math.max(...options.targets.map((target) => target.iterationsPerCycle));
+  for (let i = 0; i < rounds && !halted(shift); i += 1) {
     const seed = state.nextSeed;
-    state.nextSeed += 1;
-    try {
-      const run = await deps.soakOnce(options.target, options.target.path, seed, {});
-      shift.runs.push(run);
-      appendJsonl(join(shift.runDir, 'runs.jsonl'), run);
-      state.soakRuns += 1;
-      state.testExecutions += run.results.length;
-      shift.brokenSoaks = run.crashed ? shift.brokenSoaks + 1 : 0;
-      const failures = run.results.filter((result) => !result.passed).length;
-      const crashed = run.crashed ? ', crashed' : '';
-      logger.log('soak', `seed ${seed}: ${run.results.length} tests, ${failures} failures${crashed}`);
-    } catch (error) {
-      shift.brokenSoaks += 1;
-      logger.log('soak_error', `seed ${seed}: ${reasonOf(error)}`);
+    for (const target of options.targets) {
+      if (i < target.iterationsPerCycle && !halted(shift)) await soakTarget(shift, target, seed);
     }
+    state.nextSeed = seed + 1;
     save(shift);
   }
 }
 
 async function sonarFindings(shift: Shift): Promise<Finding[]> {
-  const { options, deps, logger } = shift;
-  if (options.target.sonar === null || options.sonarToken === null) return [];
-  const file = join(shift.runDir, 'sonar.json');
-  try {
-    const saved = readJson(file, z.array(Finding));
-    if (saved) return saved;
-    const issues = await deps.fetchIssues(options.target, options.sonarToken);
-    writeJsonAtomic(file, issues);
-    return issues;
-  } catch (error) {
-    logger.log('sonar_error', reasonOf(error));
-    return [];
+  const { options, deps, log } = shift;
+  const found: Finding[] = [];
+  if (options.sonarToken === null) return found;
+  for (const target of options.targets) {
+    if (target.sonar === null) continue;
+    const file = join(shift.runDir, `sonar-${target.name}.json`);
+    try {
+      let issues = readJson(file, z.array(Finding));
+      if (issues === null) {
+        issues = await deps.fetchIssues(target, options.sonarToken);
+        writeJsonAtomic(file, issues);
+      }
+      found.push(...issues);
+    } catch (error) {
+      log('sonar_error', `${target.name}: ${reasonOf(error)}`);
+    }
   }
+  return found;
 }
 
 /** Adds unseen findings as tasks; returns how many were new. */
 async function collect(shift: Shift): Promise<number> {
-  const { state, deps, logger } = shift;
+  const { state, deps, log } = shift;
   let flaky: Finding[] = [];
   try {
-    flaky = await deps.classify(shift.runs);
+    flaky = await deps.classify(shift.soaked.tallies);
   } catch (error) {
-    logger.log('classify_error', reasonOf(error));
+    log('classify_error', reasonOf(error));
   }
   let added = 0;
   for (const finding of [...flaky, ...(await sonarFindings(shift))]) {
@@ -185,7 +222,7 @@ async function collect(shift: Shift): Promise<number> {
     if (!known) {
       state.tasks.push({ id: finding.id, finding, status: 'queued', attempts: [], prUrl: null });
       added += 1;
-      logger.log('finding', `${finding.kind} ${finding.id}: ${finding.title}`);
+      log('finding', `${finding.kind} ${finding.id}: ${finding.title}`, { target: finding.target, failures: finding.failures, runs: finding.runs });
     } else if (known.status === 'queued' || known.status === 'deferred') {
       known.finding = finding;
     }
@@ -195,37 +232,42 @@ async function collect(shift: Shift): Promise<number> {
 }
 
 async function scout(shift: Shift): Promise<void> {
-  const { state, deps, logger } = shift;
+  const { state, deps, log } = shift;
   const open = state.tasks.filter((task) => task.status === 'queued' || task.status === 'deferred');
   if (open.length === 0) return;
   const brief = [
     JSON.stringify({ ids: open.map((task) => task.id) }),
-    ...open.map(({ id, finding }) => `${id} [${finding.kind}] ${finding.title}: failed ${finding.failures} of ${finding.runs}`),
+    ...open.map(({ id, finding }) => `${id} [${finding.kind}] ${finding.target} ${finding.title}: failed ${finding.failures} of ${finding.runs}`),
   ].join('\n');
+  const model = crewModel(deps.model, {
+    onStart: () => log('scout', 'scout started', { agent: 'scout', phase: 'start' }),
+    onAnswer: (_agent, answer) => log('scout', `scout answered by ${answer.model}`, { agent: 'scout', phase: 'end', ...answer }),
+  });
   try {
-    const { order, why } = await scoutOrder(deps.model, brief);
+    const { order, why } = await scoutOrder(model, brief);
     const rank = (task: TaskRecord): number => (order.includes(task.id) ? order.indexOf(task.id) : order.length);
     state.tasks.sort((a, b) => rank(a) - rank(b));
-    logger.log('scout', why);
+    log('scout', why);
     save(shift);
   } catch (error) {
-    logger.log('scout_unavailable', `keeping the failure-rate order: ${reasonOf(error)}`);
+    log('scout_unavailable', `keeping the failure-rate order: ${reasonOf(error)}`);
   }
 }
 
 async function attemptTask(shift: Shift, task: TaskRecord): Promise<void> {
-  const { state, logger, options } = shift;
-  while (task.attempts.length < options.target.maxAttempts && timeLeft(shift)) {
+  const { state, log } = shift;
+  const target = targetOf(shift, task);
+  while (task.attempts.length < target.maxAttempts && timeLeft(shift)) {
     const attempt = task.attempts.length + 1;
-    logger.log('attempt', `${task.id} attempt ${attempt}`);
-    const outcome = await runAttempt(contextFor(shift), task, attempt);
+    log('attempt', `${task.id} attempt ${attempt}`);
+    const outcome = await runAttempt(contextFor(shift, target), task, attempt);
     if (outcome.status === 'deferred') {
       task.status = 'deferred';
-      logger.log('deferred', `${task.id}: ${outcome.record.reason}`);
+      log('deferred', `${task.id}: ${outcome.record.reason}`);
       return;
     }
     task.attempts.push(outcome.record);
-    logger.log(outcome.status, `${task.id}: ${outcome.record.reason}`);
+    log(outcome.status, `${task.id}: ${outcome.record.reason}`);
     if (outcome.status === 'shipped') {
       task.status = 'shipped';
       task.prUrl = outcome.prUrl;
@@ -241,11 +283,11 @@ async function workTask(shift: Shift, task: TaskRecord): Promise<void> {
   try {
     await attemptTask(shift, task);
     if (task.status === 'running') {
-      task.status = task.attempts.length >= shift.options.target.maxAttempts ? 'quarantined' : 'deferred';
+      task.status = task.attempts.length >= targetOf(shift, task).maxAttempts ? 'quarantined' : 'deferred';
     }
   } catch (error) {
     task.status = isModelUnavailable(error) ? 'deferred' : 'quarantined';
-    shift.logger.log('task_error', `${task.id} ${task.status}: ${reasonOf(error)}`);
+    shift.log('task_error', `${task.id} ${task.status}: ${reasonOf(error)}`);
   }
   save(shift);
 }
@@ -261,36 +303,41 @@ async function workQueue(shift: Shift): Promise<void> {
 }
 
 async function finish(shift: Shift): Promise<void> {
-  const { state, deps, logger } = shift;
+  const { state, deps, log } = shift;
   for (const task of state.tasks) {
     if (task.status === 'running') task.status = 'deferred';
   }
   state.status = 'finished';
   state.endedAt = deps.now().toISOString();
   save(shift);
-  if (shift.brokenSoaks >= MAX_BROKEN_SOAKS) logger.log('soak_broken', `stopping early: ${MAX_BROKEN_SOAKS} soak runs in a row failed`);
-  logger.log('shift_end', `${state.soakRuns} soak runs, ${state.tasks.filter((task) => task.status === 'shipped').length} shipped`);
+  if (shift.brokenSoaks >= MAX_BROKEN_SOAKS) log('soak_broken', `stopping early: ${MAX_BROKEN_SOAKS} soak runs in a row failed`);
+  log('shift_end', `${state.soakRuns} soak runs, ${state.tasks.filter((task) => task.status === 'shipped').length} shipped`);
   try {
-    await deps.writeReport(state, shift.runDir);
+    await deps.writeReport(state, shift.logDir);
   } catch (error) {
-    logger.log('report_error', reasonOf(error));
+    log('report_error', reasonOf(error));
   }
 }
+
+// An empty queue has not been worked yet: the flakes may simply not have shown.
+const queueWorked = (state: ShiftState): boolean =>
+  state.tasks.length > 0 && !state.tasks.some((task) => task.status === 'queued' || task.status === 'running');
 
 export async function runShift(options: ShiftOptions, deps: Deps): Promise<ShiftState> {
   const shift = await openShift(options, deps);
   const heartbeat = setInterval(() => {
-    shift.logger.log('heartbeat', `cycle ${shift.state.cycle}, ${shift.state.soakRuns} soak runs`);
+    shift.log('heartbeat', `cycle ${shift.state.cycle}, ${shift.state.soakRuns} soak runs`);
   }, HEARTBEAT_MS);
   heartbeat.unref();
   try {
     if (shift.state.tasks.some((task) => task.status === 'running')) await workQueue(shift);
     while (!halted(shift)) {
       shift.state.cycle += 1;
-      shift.logger.log('heartbeat', `cycle ${shift.state.cycle} starting`);
+      shift.log('heartbeat', `cycle ${shift.state.cycle} starting`);
       await soakCycle(shift);
       if ((await collect(shift)) > 0) await scout(shift);
       await workQueue(shift);
+      if (options.untilIdle && queueWorked(shift.state)) break;
     }
     await finish(shift);
   } finally {

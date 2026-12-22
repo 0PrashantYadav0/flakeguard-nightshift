@@ -4,6 +4,7 @@ import { Finding, FixContract, GateResult, PatchResult, ShiftState, TargetConfig
 
 const finding = {
   id: 'orders-lost-event',
+  target: 'demo',
   kind: 'flaky',
   title: 'emits an event',
   file: 'test/orders.test.ts',
@@ -53,7 +54,7 @@ test('ShiftState round-trips through JSON', () => {
   const state = {
     shiftId: 'shift-1',
     mode: 'demo',
-    target: 'demo',
+    targets: ['demo'],
     startedAt: '2026-01-01T00:00:00.000Z',
     deadline: '2026-01-01T06:00:00.000Z',
     status: 'running',
@@ -77,6 +78,7 @@ test('TargetConfig requires a suite and non-empty setup commands', () => {
     setup: [['npm', 'ci']],
     runner: 'node',
     testDirs: ['.'],
+    testFiles: ['test/**/*.test.ts'],
     protectedPaths: [],
     sonar: null,
     jitterMs: 25,

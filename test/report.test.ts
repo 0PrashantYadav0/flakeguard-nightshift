@@ -33,7 +33,7 @@ function task(id: string, status: TaskRecord['status'], attempts: AttemptRecord[
     attempts,
     prUrl: status === 'shipped' ? 'https://github.com/o/r/pull/1' : null,
     finding: {
-      id, kind: 'flaky', title, file: 'test/a.test.ts', testName: 't', line: 1, evidence: 'e',
+      id, target: 'orders', kind: 'flaky', title, file: 'test/a.test.ts', testName: 't', line: 1, evidence: 'e',
       failures: 3, runs: 10, failSeeds: [1], rule: null, sonarKey: null,
     },
   };
@@ -41,7 +41,7 @@ function task(id: string, status: TaskRecord['status'], attempts: AttemptRecord[
 
 function state(tasks: TaskRecord[], over: Partial<ShiftState> = {}): ShiftState {
   return ShiftState.parse({
-    shiftId: 'x', mode: 'live', target: 'orders', startedAt: AT, deadline: AT, status: 'finished', cycle: 1,
+    shiftId: 'x', mode: 'live', targets: ['orders'], startedAt: AT, deadline: AT, status: 'finished', cycle: 1,
     nextSeed: 11, soakRuns: 1000, testExecutions: 25_000, recoveries: [], tasks, endedAt: '2026-12-22T06:12:00.000Z',
     ...over,
   });
@@ -86,6 +86,30 @@ test('has the four sections in order, real numbers and receipts', () => {
     }
   }
   assert.match(html, /REFUSED by guard/);
+});
+
+test('groups by target with flake rates before and after, models and the replay banner', async (t) => {
+  const soaked = task('a', 'shipped', [attempt({ gates: [{ name: 'soak', status: 'pass', detail: '25/25 seeded runs passed' }] })]);
+  const other = task('b', 'quarantined', [cheat]);
+  other.finding.target = 'mailer';
+  const fleet = state([soaked, other], { targets: ['orders', 'mailer', 'quiet'] });
+  const dir = mkdtempSync(join(tmpdir(), 'fg-report-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const lines = [{ message: 'x [REPLAY (recorded patch, not a live Tirion run)]' }, { message: 'auditor', model: 'openrouter:some/model' }];
+  writeFileSync(join(dir, 'night-shift.jsonl'), `${lines.map((line) => JSON.stringify(line)).join('\n')}\n{torn`);
+  const written = await writeReport(fleet, dir, {
+    run: async () => {
+      throw new Error('no voice');
+    },
+  });
+  const markdown = readFileSync(written.markdownPath, 'utf8');
+  const html = readFileSync(written.htmlPath, 'utf8');
+  for (const output of [markdown, html]) {
+    for (const part of ['By target', 'mailer', 'quiet', 'no findings', '3/10', '25/25', 'openrouter:some/model', 'REPLAY (recorded patch, not a live Tirion run)']) {
+      assert.ok(output.includes(part), part);
+    }
+    assert.ok(!output.includes(dir), 'no absolute paths in a committed report');
+  }
 });
 
 test('escapes content and makes no external requests', () => {

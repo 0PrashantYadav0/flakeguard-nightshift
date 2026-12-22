@@ -46,6 +46,8 @@ function fakeDeps(dir: string, fakes: Fakes): Deps {
   return {
     model: fakeModel(dir, fakes),
     now: () => new Date(),
+    addRun: () => {},
+    scanBase: () => effect('scan-base'),
     soakOnce: (_target, _root, seed) => {
       effect('soak');
       return { seed, results: [{ file: 'test/order.test.ts', name: 'ships', passed: true }], crashed: false };
@@ -58,7 +60,7 @@ function fakeDeps(dir: string, fakes: Fakes): Deps {
       effect('worktree');
       return { path: join(dir, 'wt'), branch: `flakeguard/${taskId}-a${attempt}`, baseSha: 'base' };
     },
-    reconcileWorktree: () => {},
+    reconcileWorktree: () => ({ removedLocks: 0, dirtyFiles: 0, resetTo: 'base', killedOrphan: false }),
     commitAll: () => {
       effect('commit');
       return 'abc123';
@@ -104,6 +106,7 @@ function targetConfig(dir: string): TargetConfig {
     setup: [],
     runner: 'node',
     testDirs: ['.'],
+    testFiles: ['test/**/*.test.*'],
     protectedPaths: [],
     sonar: null,
     jitterMs: 0,
@@ -125,8 +128,16 @@ function context(dir: string, fakes: Fakes = {}): Ctx {
     sonarToken: null,
     tirion: { model: 'm', profile: 'p', timeoutS: 1 },
     baselineFailures: new Set(),
+    shiftKey: 'abcd1234',
+    log: (event, message, data) => appendFileSync(join(dir, 'events.log'), `${JSON.stringify({ event, message, ...data })}\n`),
   };
 }
+
+const events = (dir: string) =>
+  readFileSync(join(dir, 'events.log'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as { event: string; message: string; phase?: string; model?: string; files?: string[] });
 
 const task = (): TaskRecord => ({
   id: 'order-ships',
@@ -135,6 +146,7 @@ const task = (): TaskRecord => ({
   prUrl: null,
   finding: {
     id: 'order-ships',
+    target: 'demo',
     kind: 'flaky',
     title: 'ships is flaky',
     file: 'test/order.test.ts',
@@ -168,6 +180,46 @@ if (childDir) {
     assert.deepEqual(result.record.gates.map((g) => [g.name, g.status]), [['guard', 'pass'], ['soak', 'pass'], ['sonar', 'skipped'], ['audit', 'pass']]);
     assert.equal(count(dir, 'soak'), 3);
     assert.deepEqual(result.record.patch?.filesChanged, ['src/order.ts']);
+
+    const logged = events(dir);
+    const steps = ['recall', 'strategist', 'contract', 'supervisor', 'tirion', 'guard', 'soak-verify', 'sonar', 'auditor', 'decision'];
+    for (const name of steps) assert.deepEqual(logged.filter((e) => e.event === name).map((e) => e.phase), ['start', 'end'], name);
+    const handoffs = logged.filter((e) => e.event === 'handoff').map((e) => e.message);
+    assert.ok(handoffs.includes('handoff strategist -> supervisor'), handoffs.join());
+    assert.equal(logged.find((e) => e.event === 'auditor' && e.phase === 'end')?.model, 'scripted');
+    assert.match(logged.find((e) => e.event === 'soak-verify' && e.phase === 'end')!.message, /pass \(3\/3\)/);
+  });
+
+  test('the PR body tells a reviewer what happened and how to undo it', async (t) => {
+    const dir = scratch(t);
+    const ctx = context(dir);
+    let body = '';
+    ctx.deps.openDraftPr = (input) => {
+      body = input.body;
+      return 'https://example.invalid/pr/1';
+    };
+    await runAttempt(ctx, task(), 1);
+    for (const part of [/Root cause/, /Strategy/, /2\/10 runs failed/, /3\/3 seeded runs/, /SonarQube/, /Keyless demo auditor/, /git revert abc123/, /human must review/]) {
+      assert.match(body, part);
+    }
+  });
+
+  test('the base branch is scanned once per shift, and a failed scan fails the Sonar gate', async (t) => {
+    const dir = scratch(t);
+    const ctx = context(dir);
+    ctx.target.sonar = { organization: 'o', projectKey: 'k' };
+    ctx.sonarToken = 'token';
+    ctx.deps.scanBase = () => {
+      throw new Error('scanner down');
+    };
+    const failed = await runAttempt(ctx, task(), 1);
+    assert.equal(failed.status, 'rejected');
+    assert.match(failed.record.gates.at(-1)!.detail, /fail closed: base scan failed: scanner down/);
+
+    ctx.deps.scanBase = () => appendFileSync(effectsFile(dir), 'scan-base\n');
+    assert.equal((await runAttempt(ctx, task(), 2)).status, 'shipped');
+    assert.equal((await runAttempt(ctx, { ...task(), id: 'other' }, 1)).status, 'shipped');
+    assert.equal(count(dir, 'scan-base'), 1);
   });
 
   test('a failed guard skips later gates and the auditor, and its lesson reaches the second attempt', async (t) => {
@@ -237,6 +289,8 @@ if (childDir) {
     assert.equal(result.status, 'shipped', result.record.reason);
     for (const name of ['recall', 'strategist', 'supervisor', 'worktree', 'commit', 'pr']) assert.equal(count(dir, name), 1, name);
     assert.equal(count(dir, 'tirion'), 2, 'only the interrupted step ran again');
+    const skipped = events(dir).filter((e) => e.phase === 'skipped').map((e) => e.event);
+    assert.deepEqual(skipped, ['recall', 'strategist', 'contract', 'supervisor']);
 
     const before = effects(dir).length;
     assert.equal((await runAttempt(context(dir), task(), 1)).status, 'shipped');

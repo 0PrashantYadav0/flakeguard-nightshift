@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AttemptRecord, GateResult, ShiftState, TaskRecord } from './contracts.ts';
 import { run as execRun } from './exec.ts';
@@ -8,6 +8,10 @@ export interface ReportContext {
   logPath: string;
   /** Result of verifying the lesson hash chain; null when it was not checked. */
   chain: { ok: boolean; events: number } | null;
+  /** Models that answered the Omega agents, when known. */
+  models?: string[];
+  /** Shown under the headline, to label a replay. */
+  banner?: string;
 }
 
 interface Attempt {
@@ -134,8 +138,31 @@ function digest(state: ShiftState, context: ReportContext): Digest {
   };
 }
 
-function telemetry(state: ShiftState, d: Digest): [string, string][] {
+const byTarget = (state: ShiftState, tasks: TaskRecord[]): [string, TaskRecord[]][] =>
+  state.targets.map((name) => [name, tasks.filter((task) => task.finding.target === name)]);
+
+const preRate = ({ finding }: TaskRecord): string => (finding.runs > 0 ? `${finding.failures}/${finding.runs}` : 'n/a');
+
+/** `n/n` from the soak gate of the accepted attempt. */
+function postRate(task: TaskRecord): string | null {
+  const soak = task.attempts.findLast((attempt) => attempt.accepted)?.gates.find((gate) => gate.name === 'soak');
+  return /^\d+\/\d+/.exec(soak?.detail ?? '')?.[0] ?? null;
+}
+
+function targetRows(state: ShiftState): [string, string][] {
+  return byTarget(state, state.tasks).map(([name, tasks]) => {
+    const lines = tasks.map((task) => {
+      const after = postRate(task);
+      return `${task.finding.testName ?? task.finding.title}: ${task.status}, failed ${preRate(task)} before${after ? `, passed ${after} after` : ''}`;
+    });
+    return [name, lines.join('; ') || 'no findings'];
+  });
+}
+
+function telemetry(state: ShiftState, d: Digest, context: ReportContext): [string, string][] {
+  const models: [string, string][] = context.models?.length ? [['Agent models', context.models.join(', ')]] : [];
   return [
+    ...models,
     ['On shift', duration(state)],
     ['Soak runs', num(state.soakRuns)],
     ['Test executions', num(state.testExecutions)],
@@ -159,7 +186,9 @@ function shipment(task: TaskRecord): Shipment {
   const accepted = task.attempts.findLast((attempt) => attempt.accepted);
   const { finding } = task;
   const facts: [string, string][] = [['Where', finding.file]];
-  if (finding.runs > 0) facts.push(['Before', `failed ${num(finding.failures)} of ${num(finding.runs)} runs`]);
+  if (finding.runs > 0) facts.push(['Before', `failed ${preRate(task)} runs`]);
+  const after = postRate(task);
+  if (after) facts.push(['After', `passed ${after} runs`]);
   if (accepted?.contract) facts.push(['Cause', accepted.contract.rootCause], ['Fix', accepted.contract.strategy]);
   if (accepted?.patch?.filesChanged.length) facts.push(['Changed', accepted.patch.filesChanged.join(', ')]);
   facts.push(['Attempts', num(task.attempts.length)]);
@@ -251,14 +280,26 @@ function mdRefused({ task, record }: Attempt): string {
 }
 
 function markdownReport(state: ShiftState, d: Digest, context: ReportContext): string {
-  const numbers = telemetry(state, d).map(([label, value]) => `${label}: ${value}`);
-  const shipped = d.shipped.map(mdShipped).join('\n\n') || 'Nothing shipped.';
-  const refused = d.refused.map(mdRefused).join('\n\n') || 'No attempt was refused by a gate.';
+  const numbers = telemetry(state, d, context).map(([label, value]) => `${label}: ${md(value)}`);
+  const perTarget = targetRows(state).map(([name, value]) => `${md(name)}: ${md(value)}`);
+  const shipped =
+    byTarget(state, d.shipped)
+      .filter(([, tasks]) => tasks.length > 0)
+      .map(([name, tasks]) => [`**${md(name)}**`, ...tasks.map(mdShipped)].join('\n\n'))
+      .join('\n\n') || 'Nothing shipped.';
+  const refused =
+    byTarget(state, d.refused.map(({ task }) => task))
+      .filter(([, tasks]) => tasks.length > 0)
+      .map(([name]) => [`**${md(name)}**`, ...d.refused.filter(({ task }) => task.finding.target === name).map(mdRefused)].join('\n\n'))
+      .join('\n\n') || 'No attempt was refused by a gate.';
   return [
     `# ${d.headline}`,
-    `${md(state.target)}, shift ${md(state.shiftId)}, ${state.mode} mode, started ${clock(state.startedAt)}.`,
+    ...(context.banner ? [`**${context.banner}**`] : []),
+    `${md(state.targets.join(', '))}, shift ${md(state.shiftId)}, ${state.mode} mode, started ${clock(state.startedAt)}.`,
     '## Telemetry',
     bullets(numbers, ''),
+    '## By target',
+    bullets(perTarget, ''),
     '## Shipped while you slept',
     shipped,
     '## Caught cheating and refused to ship',
@@ -352,15 +393,23 @@ footer{color:var(--soft);font-size:.85rem;padding-top:3rem;padding-bottom:3rem}
 `;
 
 function htmlReport(state: ShiftState, d: Digest, context: ReportContext): string {
-  const meta = `${esc(state.target)} · ${state.mode} mode · ${clock(state.startedAt)}`;
+  const meta = `${esc(state.targets.join(', '))} · ${state.mode} mode · ${clock(state.startedAt)}`;
   const refusals = `${plural(d.refused.length, 'attempt')} refused · ${plural(d.needs.length, 'item')} for you`;
-  const shipped = d.shipped.map(htmlShipped).join('') || el('p', 'Nothing shipped.');
-  const refused = d.refused.map(htmlReceipt).join('') || el('p', 'No attempt was refused by a gate.');
+  const group = <T>(items: T[], targetOf: (item: T) => string, render: (item: T) => string): string =>
+    state.targets
+      .map((name) => [name, items.filter((item) => targetOf(item) === name)] as const)
+      .filter(([, mine]) => mine.length > 0)
+      .map(([name, mine]) => el('p', esc(name), 'target') + mine.map(render).join(''))
+      .join('');
+  const shipped = group(d.shipped, (task) => task.finding.target, htmlShipped) || el('p', 'Nothing shipped.');
+  const refused = group(d.refused, ({ task }) => task.finding.target, htmlReceipt) || el('p', 'No attempt was refused by a gate.');
   const items = d.needs.map((need) => el('li', esc(need))).join('');
   const needs = items ? el('ul', items, 'needs') : el('p', 'Nothing needs you.');
-  const header = el('div', el('p', meta) + el('h1', d.headline) + el('p', refusals), 'wrap');
+  const banner = context.banner ? el('p', el('b', esc(context.banner))) : '';
+  const header = el('div', el('p', meta) + el('h1', d.headline) + banner + el('p', refusals), 'wrap');
   const main = [
-    section('telemetry', 'The night in numbers', pairs(telemetry(state, d), 'strip')),
+    section('telemetry', 'The night in numbers', pairs(telemetry(state, d, context), 'strip')),
+    section('targets', 'By target', pairs(targetRows(state), 'facts')),
     section('shipped', 'Shipped while you slept', shipped),
     section('refused', 'Caught cheating and refused to ship', refused),
     section('needs', 'What went wrong / needs you', needs),
@@ -409,12 +458,35 @@ async function speak(runDir: string, textFile: string, run: typeof execRun): Pro
   }
 }
 
+/** What only the shift log knows: which models answered, and whether Tirion was replayed. */
+function fromLog(runDir: string): Pick<ReportContext, 'models' | 'banner'> {
+  let text = '';
+  try {
+    text = readFileSync(join(runDir, 'night-shift.jsonl'), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const models = new Set<string>();
+  let banner: string | undefined;
+  for (const line of text.split('\n')) {
+    try {
+      const entry = JSON.parse(line) as { model?: unknown; message?: unknown };
+      if (typeof entry.model === 'string') models.add(entry.model);
+      banner ??= /REPLAY \([^)]*\)/.exec(String(entry.message))?.[0];
+    } catch {
+      // Blank or torn by a kill.
+    }
+  }
+  return { models: [...models], banner };
+}
+
 export async function writeReport(
   state: ShiftState,
   runDir: string,
   opts: { chain?: ReportContext['chain']; run?: typeof execRun } = {},
 ): Promise<{ htmlPath: string; markdownPath: string; audioPath: string | null }> {
-  const report = buildReport(state, { logPath: join(runDir, 'night-shift.log'), chain: opts.chain ?? null });
+  // The log sits beside the report; a relative name keeps the home directory out of a committed file.
+  const report = buildReport(state, { logPath: 'night-shift.log', chain: opts.chain ?? null, ...fromLog(runDir) });
   mkdirSync(runDir, { recursive: true });
   const htmlPath = join(runDir, 'morning-report.html');
   const markdownPath = join(runDir, 'morning-report.md');

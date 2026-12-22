@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix, relative, resolve } from 'node:path';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import type { Finding, TargetConfig } from './contracts.ts';
+import type { Finding, Tally, TargetConfig } from './contracts.ts';
 import { run } from './exec.ts';
 import { redact, sha256 } from './store.ts';
 
@@ -20,15 +20,18 @@ export interface TestRun {
 
 const SUITE_TIMEOUT_MS = 10 * 60_000;
 const EVIDENCE_CAP = 1500;
-const JITTER = new URL('jitter.mjs', import.meta.url).href;
+const ID_CAP = 60;
+const SEED_CAP = 10;
+export const JITTER = new URL('jitter.mjs', import.meta.url).href;
 
 interface XmlCase {
   name: string;
   classname?: string;
   file?: string;
   skipped?: unknown;
-  failure?: XmlProblem[];
-  error?: XmlProblem[];
+  // A string is the attribute of the same name, which newer node adds beside the element.
+  failure?: (XmlProblem | string)[];
+  error?: (XmlProblem | string)[];
 }
 
 interface XmlProblem {
@@ -53,12 +56,15 @@ const parser = new XMLParser({
 });
 
 function toResult(testcase: XmlCase, path: string[], file: string): TestResult {
-  const problem = testcase.failure?.[0] ?? testcase.error?.[0];
+  const problems = [...(testcase.failure ?? []), ...(testcase.error ?? [])];
+  // The element carries the stack trace; the attribute only repeats its first line.
+  const problem = problems.find((entry) => typeof entry !== 'string') ?? problems[0];
+  const detail = typeof problem === 'string' ? problem : (problem?.text ?? problem?.message);
   return {
     file,
     name: [...path, testcase.name].join(' > '),
     passed: problem === undefined,
-    message: problem === undefined ? '' : (problem.text ?? problem.message ?? 'test failed'),
+    message: problem === undefined ? '' : (detail ?? 'test failed'),
   };
 }
 
@@ -82,8 +88,8 @@ function parseReport(xml: string, fileOf: (testcase: XmlCase) => string): TestRe
   return document.testsuites === '' ? [] : collect(document.testsuites, [], fileOf);
 }
 
-function command(runner: TargetConfig['runner'], seed: number, report: string): string[] {
-  if (runner === 'vitest') {
+function command(target: TargetConfig, seed: number, report: string): string[] {
+  if (target.runner === 'vitest') {
     return [
       'node_modules/.bin/vitest',
       'run',
@@ -98,7 +104,7 @@ function command(runner: TargetConfig['runner'], seed: number, report: string): 
     '--test',
     '--test-reporter=junit',
     `--test-reporter-destination=${report}`,
-    'test/**/*.test.*',
+    ...target.testFiles,
   ];
 }
 
@@ -110,7 +116,7 @@ async function soakDir(target: TargetConfig, root: string, dir: string, seed: nu
   const scratch = mkdtempSync(join(scratchRoot, 'soak-'));
   try {
     const report = join(scratch, 'junit.xml');
-    const outcome = await run(command(target.runner, seed, report), {
+    const outcome = await run(command(target, seed, report), {
       cwd: join(root, dir),
       timeoutMs: SUITE_TIMEOUT_MS,
       env: {
@@ -161,77 +167,59 @@ export async function soakOnce(
   return testRun;
 }
 
-export async function soak(
-  target: TargetConfig,
-  root: string,
-  seeds: number[],
-  onRun: (testRun: TestRun) => void | Promise<void>,
-): Promise<TestRun[]> {
-  const runs: TestRun[] = [];
-  for (const seed of seeds) {
-    const testRun = await soakOnce(target, root, seed);
-    runs.push(testRun);
-    await onRun(testRun);
+/** Folds one run into the tallies, so that a shift keeps counts rather than every run it has made. */
+export function addRun(tallies: Tally[], targetName: string, { seed, results }: TestRun): void {
+  const keyOf = (entry: { file: string; name: string }): string => `${entry.file}\0${entry.name}`;
+  // Tests sharing a name count once per run, failed if any of them failed.
+  const outcomes = new Map<string, TestResult>();
+  for (const result of results) {
+    if (outcomes.get(keyOf(result))?.passed !== false) outcomes.set(keyOf(result), result);
   }
-  return runs;
-}
-
-interface Tally {
-  file: string;
-  name: string;
-  runs: number;
-  failSeeds: number[];
-  message: string;
-}
-
-function tally(runs: TestRun[]): Tally[] {
-  const tallies = new Map<string, Tally>();
-  for (const { seed, results } of runs) {
-    // Tests sharing a name count once per run, failed if any of them failed.
-    const outcomes = new Map<string, TestResult>();
-    for (const result of results) {
-      const key = `${result.file}\0${result.name}`;
-      if (outcomes.get(key)?.passed !== false) outcomes.set(key, result);
+  const known = new Map(tallies.filter((entry) => entry.target === targetName).map((entry) => [keyOf(entry), entry]));
+  for (const [key, { file, name, passed, message }] of outcomes) {
+    let entry = known.get(key);
+    if (entry === undefined) {
+      entry = { target: targetName, file, name, runs: 0, failures: 0, failSeeds: [], message: '' };
+      tallies.push(entry);
     }
-    for (const [key, { file, name, passed, message }] of outcomes) {
-      const entry = tallies.get(key) ?? { file, name, runs: 0, failSeeds: [], message: '' };
-      tallies.set(key, entry);
-      entry.runs += 1;
-      if (!passed) {
-        entry.failSeeds.push(seed);
-        entry.message ||= message;
-      }
-    }
+    entry.runs += 1;
+    if (passed) continue;
+    entry.failures += 1;
+    if (entry.failSeeds.length < SEED_CAP) entry.failSeeds.push(seed);
+    // Redacted before trimming, so that the cut cannot leave half a secret.
+    entry.message ||= redact(message.trim()).slice(0, EVIDENCE_CAP);
   }
-  return [...tallies.values()];
 }
 
-function findingId(file: string, name: string): string {
+function findingId(target: string, file: string, name: string): string {
+  const hash = sha256(`${file}\0${name}`).slice(0, 8);
+  const prefix = target.slice(0, ID_CAP - hash.length - 1);
   const words = name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  const label = words.join('-').slice(0, 40);
-  return `flaky-${label}-${sha256(`${file}\0${name}`).slice(0, 8)}`;
+  const label = words.join('-').slice(0, Math.max(0, ID_CAP - prefix.length - hash.length - 2));
+  return [prefix, label.replace(/-+$/, ''), hash].filter(Boolean).join('-');
 }
 
-function toFinding({ file, name, runs, failSeeds, message }: Tally): Finding {
+function toFinding({ target, file, name, runs, failures, failSeeds, message }: Tally): Finding {
   return {
-    id: findingId(file, name),
+    id: findingId(target, file, name),
+    target,
     kind: 'flaky',
     title: `Flaky test: ${name}`,
     file,
     testName: name,
     line: null,
-    evidence: redact(message.trim()).slice(0, EVIDENCE_CAP),
-    failures: failSeeds.length,
+    evidence: message,
+    failures,
     runs,
-    failSeeds,
+    failSeeds: [...failSeeds],
     rule: null,
     sonarKey: null,
   };
 }
 
-export function classify(runs: TestRun[]): Finding[] {
-  return tally(runs)
-    .filter((entry) => entry.failSeeds.length > 0 && entry.failSeeds.length < entry.runs)
+export function classify(tallies: Tally[]): Finding[] {
+  return tallies
+    .filter((entry) => entry.failures > 0 && entry.failures < entry.runs)
     .map(toFinding)
     .sort((a, b) => b.failures / b.runs - a.failures / a.runs || a.id.localeCompare(b.id));
 }

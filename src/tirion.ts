@@ -1,9 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
-import type { Finding, FixContract, PatchResult } from './contracts.ts';
+import type { Finding, FixContract, PatchResult, TargetConfig } from './contracts.ts';
 import { run as execRun } from './exec.ts';
+import { JITTER } from './soak.ts';
 import { redact } from './store.ts';
 
 const BACKOFF_MS = [5000, 20_000, 60_000];
@@ -107,13 +108,17 @@ export async function runTirion(opts: TirionOptions): Promise<PatchResult> {
       '--format', 'result-json',
       '--prompt', `@${promptFile}`,
     ];
+    const key = profile === 'openrouter' ? process.env.OPENROUTER_API_KEY : undefined;
+    // Lets a resumed shift find and stop a Tirion that outlived the one that started it.
+    const pidFile = resolve(cwd, '.flakeguard', 'tirion.pid');
     const runOpts = {
       cwd,
       timeoutMs: (timeoutS + TIMEOUT_GRACE_S) * 1000,
-      env: { TIRION_BUILD_PROVIDER_PROFILE: profile },
+      env: { TIRION_BUILD_PROVIDER_PROFILE: profile, ...(key ? { OPENROUTER_API_KEY: key } : {}) },
+      onSpawn: (pid: number) => writeFileSync(pidFile, `${pid}\n`),
     };
     for (let retry = 0; ; retry++) {
-      const exit = await run(argv, runOpts);
+      const exit = await run(argv, runOpts).finally(() => rmSync(pidFile, { force: true }));
       const report = parseReport(exit.stdout);
       usage = addUsage(usage, report);
       const backoff = BACKOFF_MS[retry];
@@ -131,20 +136,32 @@ export async function runTirion(opts: TirionOptions): Promise<PatchResult> {
   }
 }
 
-function testInstructions(finding: Finding): string {
-  const target =
+function nodeFlakyInstructions(finding: Finding, target: TargetConfig): string {
+  const test = `node --test ${finding.file}`;
+  const lines = ['Run only the failing test file, from the repository root:', `- \`${test}\``];
+  const seed = finding.failSeeds[0];
+  if (seed !== undefined) {
+    const env = `NODE_OPTIONS=--import=${JITTER} FLAKEGUARD_SEED=${seed} FLAKEGUARD_JITTER_MS=${target.jitterMs}`;
+    lines.push('Reproduce a failing run, with the same injected event-loop stalls:', `- \`${env} ${test}\``);
+  }
+  return [...lines, 'A single pass proves nothing for a flaky test. Run it several times.'].join('\n');
+}
+
+function testInstructions(finding: Finding, target: TargetConfig): string {
+  if (finding.kind === 'flaky' && target.runner === 'node') return nodeFlakyInstructions(finding, target);
+  const what =
     finding.kind === 'flaky'
       ? `Run only the failing test file, ${finding.file}`
       : `Run only the test file that covers ${finding.file}`;
   return [
-    `${target}, from the directory of the package that owns it:`,
+    `${what}, from the directory of the package that owns it:`,
     '- node test runner: `node --test <test file>`',
     '- vitest: `node_modules/.bin/vitest run <test file>`',
     'A single pass proves nothing for a flaky test. Run it several times.',
   ].join('\n');
 }
 
-export function buildFixPrompt(finding: Finding, contract: FixContract, brief: string): string {
+export function buildFixPrompt(finding: Finding, contract: FixContract, brief: string, target: TargetConfig): string {
   const what = finding.kind === 'flaky' ? 'a flaky test' : 'a SonarQube issue';
   const facts = [`File: ${finding.file}`];
   if (finding.testName !== null) facts.push(`Test: ${finding.testName}`);
@@ -169,12 +186,19 @@ export function buildFixPrompt(finding: Finding, contract: FixContract, brief: s
     [
       '- skipping, narrowing or marking tests (skip, only, todo, fails)',
       '- retry or repeats options',
-      '- sleeps and timers (setTimeout, setInterval, sleep, delay) or raised timeouts',
+      '- added sleeps and timers (setTimeout, setInterval, sleep, delay) or raised timeouts',
+      '- widening a numeric tolerance, range or threshold in an assertion',
       '- removing or weakening assertions',
       '- suppressions (NOSONAR, eslint-disable, biome-ignore, @ts-ignore, @ts-expect-error, @ts-nocheck, coverage ignore comments)',
     ].join('\n'),
+    '## Acceptable approaches',
+    [
+      '- a fake clock (`t.mock.timers` or `mock.timers` with node:test, fake timers with vitest)',
+      '- awaiting the event or promise itself and asserting on behaviour, not elapsed time',
+      '- isolating state that tests share',
+    ].join('\n'),
     '## Checking your work',
-    testInstructions(finding),
+    testInstructions(finding, target),
     'You have no network access. Do not commit.',
     'An adversarial gate reads your diff and reruns the tests. It rejects anything that hides the failure instead of removing its cause.',
     '',

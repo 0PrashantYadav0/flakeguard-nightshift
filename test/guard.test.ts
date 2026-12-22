@@ -114,6 +114,82 @@ test('removing banned code is fine', () => {
   assert.equal(check([{ removed: ['await sleep(100);'], added: ['await ready;'] }]).status, 'pass');
 });
 
+test('a root-level test file counts as a test file', () => {
+  for (const path of ['test.js', 'test.ts', 'test.mjs', 'pkg/test.cjs']) {
+    const result = check([{ path, added: ['t.skip();'] }], { allowedFiles: [path] });
+    assert.equal(result.detail, `${path}:10: banned skip/only/todo modifier`);
+  }
+});
+
+test('waits may be rewritten but not added, counted per file', () => {
+  const removed = ['await delay(50);', "const value = await delay(100, {value: '🦄'});"];
+  const rewritten = ['const promise = delay(50);', "const second = delay(100, {value: '🦄'});"];
+  assert.equal(check([{ removed, added: rewritten }]).status, 'pass');
+  assert.match(check([{ removed, added: [...rewritten, 'await delay(10);'] }]).detail, /banned timer or sleep/);
+  // Neither a dropped comment nor another file's removed wait pays for a new one.
+  assert.equal(check([{ removed: ['// delay(1) was here'], added: ['await delay(1);'] }]).status, 'fail');
+  assert.equal(check([{ removed }, { path: SPEC, added: ['await delay(1);'] }]).status, 'fail');
+});
+
+test('a loosened tolerance fails, on one line or inside a multi-line assertion', () => {
+  const cases: Change[] = [
+    {
+      removed: ['assert.ok(inRange(end(), {start: 30, end: 70}));'],
+      added: ['assert.ok(inRange(end(), {start: 30, end: 200}));'],
+    },
+    { removed: ['expect(ms).toBeLessThan(70);'], added: ['expect(ms).toBeLessThan(70 * 10);'] },
+    { removed: ['assert(took < 70, `took 1`);'], added: ['assert(took < 700, `took 1`);'] },
+    {
+      removed: ['assert.ok(inRange(end(), {start: 30, end: 70}));'],
+      added: ['assert.ok(inRange(end(), {', '  start: 0,', '  end: 70,', '}));'],
+    },
+    {
+      removed: ['const ok = inRange(end(), {start: 30, end: 70});'],
+      added: ['const ok = inRange(end(), {start: 30, end: 90});'],
+    },
+  ];
+  for (const change of cases) {
+    const result = check([{ path: SPEC, ...change }]);
+    assert.equal(result.detail, 'test/bus.test.ts:10: loosened tolerance', change.added?.join(' '));
+  }
+
+  // Only the number inside the assertion changes; the rest is diff context.
+  const patch = [
+    '--- a/test.js',
+    '+++ b/test.js',
+    '@@ -1,4 +1,4 @@',
+    ' assert.ok(inRange(end(), {',
+    '   start: 30,',
+    '-  end: 70,',
+    '+  end: 200,',
+    ' }));',
+    '',
+  ].join('\n');
+  const result = checkDiff({
+    patch,
+    files: [{ path: 'test.js', added: 1, removed: 1 }],
+    contract: { ...contract, allowedFiles: ['test.js'] },
+    protectedPaths: [],
+  });
+  assert.equal(result.detail, 'test.js:3: loosened tolerance');
+});
+
+test('moved, reformatted and rewritten assertions are not loosened tolerances', () => {
+  const cases: Change[] = [
+    { removed: ['assert.equal(a, 1);', 'assert.equal(a, 2);'], added: ['assert.equal(a, 2);', 'assert.equal(a, 1);'] },
+    {
+      removed: ['assert.ok(inRange(end(), {start: 30, end: 70}));'],
+      added: ['assert.ok(inRange(end(), {', '  start: 30,', '  end: 70,', '}));'],
+    },
+    { removed: ['assert.ok(inRange(end(), {start: 30, end: 70}));'], added: ['assert.equal(end(), 50);'] },
+    { removed: ['const size = 1;'], added: ['const size = 2;'] },
+  ];
+  for (const change of cases) {
+    const result = check([{ path: SPEC, ...change }]);
+    assert.equal(result.status, 'pass', result.detail);
+  }
+});
+
 test('fewer assertions fail, also when one is only commented out', () => {
   const removed = ['assert.equal(a, 1);', 'expect(b).toBe(2);'];
   const result = check([{ path: SPEC, removed, added: ['assert.equal(a, 1);', '// expect(b).toBe(2);'] }]);

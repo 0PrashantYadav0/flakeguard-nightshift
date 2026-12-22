@@ -13,6 +13,8 @@ export interface RunOptions {
   timeoutMs: number;
   env?: Record<string, string>;
   input?: string;
+  /** Called with the child's pid, which is also its process group id. */
+  onSpawn?: (pid: number) => void;
 }
 
 export interface RunResult {
@@ -44,13 +46,14 @@ function capture(stream: Readable): () => string {
   return () => Buffer.concat(chunks).toString('utf8');
 }
 
-function killGroup(pid: number | undefined, signal: NodeJS.Signals): void {
+export function killGroup(pid: number | undefined, signal: NodeJS.Signals): void {
   if (pid === undefined) return;
   try {
     process.kill(-pid, signal);
   } catch (error) {
-    // ESRCH: the whole group has already exited.
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    // ESRCH: the whole group has already exited. macOS says EPERM while only zombies are left in it.
+    const { code = '' } = error as NodeJS.ErrnoException;
+    if (code !== 'ESRCH' && code !== 'EPERM') throw error;
   }
 }
 
@@ -97,6 +100,14 @@ function execute(argv: string[], opts: RunOptions, env: Record<string, string>):
     });
     // A child may exit without reading its input; that is its business, not a failure of ours.
     child.stdin.on('error', () => {});
+    try {
+      if (child.pid !== undefined) opts.onSpawn?.(child.pid);
+    } catch (error) {
+      // A child the caller could not take note of must not run on unnoticed.
+      killGroup(child.pid, 'SIGKILL');
+      clearTimers();
+      reject(error);
+    }
     child.stdin.end(opts.input);
   });
 }

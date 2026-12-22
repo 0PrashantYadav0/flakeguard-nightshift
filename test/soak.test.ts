@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
-import { Finding, TargetConfig } from '../src/contracts.ts';
+import { Finding, Tally, TargetConfig } from '../src/contracts.ts';
 import { run } from '../src/exec.ts';
-import { classify, soak, soakOnce } from '../src/soak.ts';
+import { addRun, classify, soakOnce } from '../src/soak.ts';
 import type { TestRun } from '../src/soak.ts';
-
-const fixture = join(import.meta.dirname, '../fixtures/demo-target');
 
 function config(overrides: Partial<TargetConfig> = {}): TargetConfig {
   return TargetConfig.parse({
@@ -20,6 +18,7 @@ function config(overrides: Partial<TargetConfig> = {}): TargetConfig {
     setup: [],
     runner: 'node',
     testDirs: ['.'],
+    testFiles: ['test/**/*.test.*'],
     protectedPaths: [],
     sonar: null,
     jitterMs: 0,
@@ -74,14 +73,14 @@ test('soakOnce reads node results with repo-relative files and suite names, and 
   assert.equal(result.seed, 7);
   assert.equal(result.crashed, false);
   assert.deepEqual(
-    result.results.map(({ file, name, passed }) => `${file} ${name} ${passed}`).sort(),
+    result.results.map(({ file, name, passed }) => [file, name, passed]),
     [
-      'pkg/test/a.test.mjs outer > fails false',
-      'pkg/test/a.test.mjs outer > passes true',
-      'pkg/test/a.test.mjs top true',
+      ['pkg/test/a.test.mjs', 'top', true],
+      ['pkg/test/a.test.mjs', 'outer > passes', true],
+      ['pkg/test/a.test.mjs', 'outer > fails', false],
     ],
   );
-  assert.match(result.results.find((r) => !r.passed)?.message ?? '', /boom <here>/);
+  assert.match(result.results[2]?.message ?? '', /boom <here>/);
   assert.deepEqual(readdirSync(join(root, '.flakeguard')), ['.gitignore']);
 });
 
@@ -125,16 +124,6 @@ test('a missing, invalid or unexplained report means crashed', async (t) => {
   }
 });
 
-test('soak runs every seed in order and reports each run', async (t) => {
-  const root = fakeVitest(t, '<testsuites/>');
-  const seen: number[] = [];
-  const runs = await soak(vitest, root, [3, 1], (testRun) => {
-    seen.push(testRun.seed);
-  });
-  assert.deepEqual(seen, [3, 1]);
-  assert.deepEqual(runs.map((r) => r.seed), [3, 1]);
-});
-
 function runOf(seed: number, outcomes: Record<string, boolean>): TestRun {
   const results = Object.entries(outcomes).map(([name, passed]) => ({
     file: 'test/a.test.ts',
@@ -146,11 +135,15 @@ function runOf(seed: number, outcomes: Record<string, boolean>): TestRun {
 }
 
 test('classify keeps only tests that both passed and failed, worst first', () => {
-  const findings = classify([
+  const tallies: Tally[] = [];
+  for (const testRun of [
     runOf(1, { stable: true, broken: false, rare: true, often: false }),
     runOf(2, { stable: true, broken: false, rare: false, often: false }),
     runOf(3, { stable: true, broken: false, rare: true, often: true }),
-  ]);
+  ]) {
+    addRun(tallies, 'delay', testRun);
+  }
+  const findings = classify(tallies);
   assert.deepEqual(
     findings.map((f) => [f.testName, f.failures, f.runs, f.failSeeds]),
     [
@@ -159,9 +152,32 @@ test('classify keeps only tests that both passed and failed, worst first', () =>
     ],
   );
   for (const finding of findings) Finding.parse(finding);
-  assert.match(findings[0]?.id ?? '', /^flaky-often-[a-f0-9]{8}$/);
+  assert.match(findings[0]?.id ?? '', /^delay-often-[a-f0-9]{8}$/);
+  assert.equal(findings[0]?.target, 'delay');
   assert.match(findings[0]?.evidence ?? '', /^often broke/);
   assert.equal(findings[0]?.evidence.length, 1500);
+});
+
+test('addRun keeps targets apart, caps seeds and the id, and redacts the first message', () => {
+  const tallies: Tally[] = [];
+  const name = 'a very long test name that goes on and on and on and on for ever';
+  const results = (passed: boolean, message: string) => [{ file: 'test.js', name, passed, message }];
+  addRun(tallies, 'p-debounce', { seed: 0, crashed: false, results: results(true, '') });
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const message = `try ${seed} ghp_abcdefghij`;
+    addRun(tallies, 'p-debounce', { seed, crashed: false, results: results(false, message) });
+  }
+  addRun(tallies, 'delay', { seed: 13, crashed: false, results: results(false, 'always') });
+  for (const entry of tallies) Tally.parse(entry);
+  assert.deepEqual(
+    tallies.map((entry) => [entry.target, entry.runs, entry.failures, entry.failSeeds.length]),
+    [['p-debounce', 13, 12, 10], ['delay', 1, 1, 1]],
+  );
+  const [finding, ...others] = classify(tallies);
+  assert.equal(others.length, 0);
+  assert.equal(finding?.evidence, 'try 1 [redacted]');
+  assert.match(finding?.id ?? '', /^p-debounce-a-very-long-[a-z-]+-[a-f0-9]{8}$/);
+  assert.ok((finding?.id.length ?? 0) <= 60);
 });
 
 const RECORD_STALLS = `
@@ -195,20 +211,21 @@ test('jitter replays the same stalls for a seed and is off at zero', async () =>
   assert.deepEqual(off, []);
 });
 
-test('under jitter the three demo tests are flaky and no other test ever fails', async (t) => {
-  const root = project(t, {});
-  cpSync(fixture, root, { recursive: true });
-  const target = config({ jitterMs: 100 });
-  const seeds = Array.from({ length: 10 }, (_, i) => i + 1);
-  const runs: TestRun[] = [];
-  // Two at a time keeps the file fast without loading the machine enough to skew the timings.
-  for (let i = 0; i < seeds.length; i += 2) {
-    runs.push(...(await Promise.all(seeds.slice(i, i + 2).map((seed) => soakOnce(target, root, seed)))));
-  }
-  assert.ok(runs.every((r) => !r.crashed && r.results.length === 10));
-  assert.deepEqual(classify(runs).map((f) => f.testName).sort(), [
-    'confirms the parcel for a placed order',
-    'quotes the sale price from the sale price book',
-    'sells the last unit only once',
+test('a root-level test.js named by testFiles is soaked with the seed, and nothing else runs', async (t) => {
+  const root = project(t, {
+    'test.js': `
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+test('steady', () => {});
+test('seeded', () => assert.equal(Number(process.env.FLAKEGUARD_SEED) % 2, 0));
+`,
+    'test/other.test.js': "require('node:test').test('not selected', () => {});\n",
+  });
+  const target = config({ testFiles: ['test.js'] });
+  const tallies: Tally[] = [];
+  for (const seed of [1, 2]) addRun(tallies, 'delay', await soakOnce(target, root, seed));
+  assert.deepEqual(tallies.map((t) => [t.file, t.name, t.runs, t.failures]), [
+    ['test.js', 'steady', 2, 0],
+    ['test.js', 'seeded', 2, 1],
   ]);
 });

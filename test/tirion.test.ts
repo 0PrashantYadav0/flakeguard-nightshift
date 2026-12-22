@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { Finding, FixContract } from '../src/contracts.ts';
+import type { Finding, FixContract, TargetConfig } from '../src/contracts.ts';
 import type { RunOptions, RunResult } from '../src/exec.ts';
 import { buildFixPrompt, runTirion, type TirionOptions } from '../src/tirion.ts';
 
@@ -109,19 +109,57 @@ test('a runner that cannot start is a failed patch', async (t) => {
   assert.match(result.summary, /ENOENT/);
 });
 
+test('records the child pid while tirion runs and removes it afterwards', async (t) => {
+  const { cwd, options } = setup(t, []);
+  const pidFile = join(cwd, '.flakeguard', 'tirion.pid');
+  let during = '';
+  await runTirion({
+    ...options,
+    run: async (_argv, opts) => {
+      opts.onSpawn?.(4321);
+      during = readFileSync(pidFile, 'utf8');
+      return exit(0, report(1));
+    },
+  });
+  assert.equal(during.trim(), '4321');
+  assert.equal(existsSync(pidFile), false);
+});
+
+test('passes the OpenRouter key only to the openrouter profile', async (t) => {
+  const before = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'sk-or-test-key';
+  t.after(() => {
+    if (before === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = before;
+  });
+  for (const [profile, key] of [['openrouter', 'sk-or-test-key'], ['prof', undefined]] as const) {
+    const { options, calls } = setup(t, [exit(0, report(1))]);
+    await runTirion({ ...options, profile });
+    assert.equal(calls[0]?.opts.env?.OPENROUTER_API_KEY, key);
+  }
+});
+
 test('the fix prompt carries cause, scope, bans and how to run the test', () => {
+  const target: TargetConfig = {
+    name: 'delay', path: '.', baseBranch: 'main', prRepo: null, setup: [], runner: 'node', testDirs: ['.'],
+    testFiles: ['test.js'], protectedPaths: [], sonar: null, jitterMs: 40,
+    iterationsPerCycle: 1, verifyRuns: 1, maxAttempts: 1,
+  };
   const finding: Finding = {
-    id: 'lost-event', kind: 'flaky', title: 'lost event', file: 'test/orders.test.ts', testName: 'emits once',
+    id: 'lost-event', target: 'delay', kind: 'flaky', title: 'lost event', file: 'test/orders.test.ts', testName: 'emits once',
     line: null, evidence: 'expected 1\ngot 0', failures: 3, runs: 10, failSeeds: [4], rule: null, sonarKey: null,
   };
   const contract: FixContract = {
     findingId: 'lost-event', rootCause: 'listener attached late', strategy: 'attach first',
     allowedFiles: ['src/orders.ts'], confidence: 'high',
   };
-  const prompt = buildFixPrompt(finding, contract, 'mind the trap');
+  const prompt = buildFixPrompt(finding, contract, 'mind the trap', target);
+  const jitter = new URL('../src/jitter.mjs', import.meta.url).href;
   for (const part of [
     'listener attached late', '- src/orders.ts', 'mind the trap', 'setTimeout', 'NOSONAR',
-    'node --test <test file>', 'test/orders.test.ts', 'adversarial gate', '    got 0', 'Failed 3 of 10',
+    '`node --test test/orders.test.ts`',
+    `NODE_OPTIONS=--import=${jitter} FLAKEGUARD_SEED=4 FLAKEGUARD_JITTER_MS=40 node --test test/orders.test.ts`,
+    'widening a numeric tolerance', 'fake clock', 'awaiting the event', 'isolating state', 'adversarial gate', '    got 0', 'Failed 3 of 10',
   ]) {
     assert.ok(prompt.includes(part), part);
   }

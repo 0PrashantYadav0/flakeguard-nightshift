@@ -7,6 +7,7 @@ const positive = z.int().positive();
 
 export const Finding = z.object({
   id: slug,
+  target: slug,
   kind: z.enum(['flaky', 'sonar']),
   title: z.string(),
   file: z.string(),
@@ -20,6 +21,17 @@ export const Finding = z.object({
   sonarKey: z.string().nullable(),
 });
 export type Finding = z.infer<typeof Finding>;
+
+export const Tally = z.object({
+  target: slug,
+  file: z.string(),
+  name: z.string(),
+  runs: count,
+  failures: count,
+  failSeeds: z.array(z.int()).max(10),
+  message: z.string(),
+});
+export type Tally = z.infer<typeof Tally>;
 
 export const FixContract = z.object({
   findingId: slug,
@@ -81,7 +93,7 @@ export type TaskRecord = z.infer<typeof TaskRecord>;
 export const ShiftState = z.object({
   shiftId: z.string(),
   mode: z.enum(['live', 'demo']),
-  target: z.string(),
+  targets: z.array(slug).min(1),
   startedAt: z.string(),
   deadline: z.string(),
   status: z.enum(['running', 'finished']),
@@ -103,13 +115,14 @@ export const ShiftState = z.object({
 export type ShiftState = z.infer<typeof ShiftState>;
 
 export const TargetConfig = z.object({
-  name: z.string(),
+  name: slug,
   path: z.string(),
   baseBranch: z.string(),
   prRepo: z.string().nullable(),
   setup: z.array(z.array(z.string()).min(1)),
   runner: z.enum(['vitest', 'node']),
   testDirs: z.array(z.string()).min(1),
+  testFiles: z.array(z.string()).min(1), // globs for the node runner, relative to each testDir
   protectedPaths: z.array(z.string()),
   sonar: z.object({ organization: z.string(), projectKey: z.string() }).nullable(),
   jitterMs: count, // longest event-loop stall injected during soaks
@@ -118,3 +131,6 @@ export const TargetConfig = z.object({
   maxAttempts: positive,
 });
 export type TargetConfig = z.infer<typeof TargetConfig>;
+
+export const Fleet = z.array(TargetConfig).min(1);
+export type Fleet = z.infer<typeof Fleet>;

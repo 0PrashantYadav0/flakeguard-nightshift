@@ -2,12 +2,20 @@ import { agent, createOmega, createProviderFromModel, jsonObjectOutput } from '@
 import type { ModelProvider, ModelRequest, ModelResponse, OmegaAgent } from '@future-agi/omega-core';
 import { functionModel } from '@future-agi/omega-core/testing';
 import { z } from 'zod';
+import { AuditVerdict, FixContract } from './contracts.ts';
 
-const DEFAULT_MODEL = 'openrouter:z-ai/glm-5.3:free';
+const DEFAULT_MODELS = [
+  'openrouter:z-ai/glm-5.3:free',
+  'openrouter:nvidia/nemotron-3.5-super-vl:free',
+  'openrouter:recursive/flint-v1.1:free',
+];
 const MODEL_ID = 'flakeguard-agents';
-const MAX_TRIES = 6;
-const MAX_WAIT_MS = 5 * 60_000;
+// Another provider is waiting behind every one but the last, so only the last is worth a long wait.
+const QUICK = { tries: 3, waitMs: 60_000 };
+const PATIENT = { tries: 6, waitMs: 5 * 60_000 };
 const FIRST_BACKOFF_MS = 5000;
+const CALL_TIMEOUT_MS = 120_000;
+const REPLY_TRIES = 3;
 
 // Workflow step errors are plain strings, so the name travels in the message.
 const UNAVAILABLE = 'ModelUnavailableError';
@@ -25,7 +33,7 @@ export function isModelUnavailable(error: unknown): boolean {
 
 export function modelSpecs(env: Record<string, string | undefined> = process.env): string[] {
   const listed = (env.FLAKEGUARD_MODELS ?? '').split(',').map((spec) => spec.trim()).filter(Boolean);
-  return listed.length > 0 ? listed : [DEFAULT_MODEL];
+  return listed.length > 0 ? listed : [...DEFAULT_MODELS];
 }
 
 function isRetryable(error: unknown): boolean {
@@ -39,7 +47,12 @@ export interface FallbackOptions {
   sleep?: (ms: number) => Promise<unknown>;
 }
 
-async function generateWithRetry(provider: ModelProvider, request: ModelRequest, sleep: (ms: number) => Promise<unknown>): Promise<ModelResponse> {
+async function generateWithRetry(
+  provider: ModelProvider,
+  request: ModelRequest,
+  sleep: (ms: number) => Promise<unknown>,
+  limit: typeof QUICK,
+): Promise<ModelResponse> {
   let waited = 0;
   for (let tries = 1; ; tries += 1) {
     try {
@@ -47,7 +60,7 @@ async function generateWithRetry(provider: ModelProvider, request: ModelRequest,
     } catch (error) {
       const { retryAfterMs } = error as { retryAfterMs?: number };
       const delay = retryAfterMs ?? FIRST_BACKOFF_MS * 2 ** (tries - 1);
-      if (!isRetryable(error) || tries >= MAX_TRIES || waited + delay > MAX_WAIT_MS) throw error;
+      if (!isRetryable(error) || tries >= limit.tries || waited + delay > limit.waitMs) throw error;
       waited += delay;
       await sleep(delay);
     }
@@ -62,9 +75,11 @@ export function fallbackModel(providers: ModelProvider[], options: FallbackOptio
     supports: ['text'],
     async generate(request) {
       let reason = 'no usable model configured';
-      for (const provider of providers) {
+      for (const [index, provider] of providers.entries()) {
         try {
-          return await generateWithRetry(provider, request, sleep);
+          const limit = index === providers.length - 1 ? PATIENT : QUICK;
+          const response = await generateWithRetry(provider, request, sleep, limit);
+          return { ...response, metadata: { ...response.metadata, answeredBy: provider.id } };
         } catch (error) {
           reason = `${provider.id}: ${error instanceof Error ? error.message : String(error)}`;
         }
@@ -78,7 +93,9 @@ export function liveModel(env: Record<string, string | undefined> = process.env)
   const providers: ModelProvider[] = [];
   for (const spec of modelSpecs(env)) {
     try {
-      providers.push(createProviderFromModel(spec, { env: { ...env }, retry: false }));
+      const provider = createProviderFromModel(spec, { env: { ...env }, retry: false, timeoutMs: CALL_TIMEOUT_MS, totalTimeoutMs: CALL_TIMEOUT_MS });
+      // The spec is the name a reader of the logs knows the model by.
+      providers.push({ id: spec, supports: provider.supports, generate: (request) => provider.generate(request) });
     } catch (error) {
       process.stderr.write(`model ${spec} unusable: ${(error as Error).message}\n`);
     }
@@ -93,11 +110,11 @@ const INSTRUCTIONS = {
   scout:
     'You are the scout of a night crew that fixes unreliable tests. Given soak statistics and Sonar issues, order the queue: the most valuable and most tractable first. Say why in two sentences.',
   strategist:
-    'You are the strategist. Given one finding, the test source, related source and lessons from rejected attempts, name the root cause and a fix strategy. allowedFiles lists 1 to 4 repo-relative files the fix may touch. Fix the product or the isolation problem; never weaken, skip, retry or delay a test.',
+    'You are the strategist. Given one finding, the test source, related source and lessons from rejected attempts, name the root cause and a fix strategy. allowedFiles lists 1 to 4 repo-relative files and must include every file the fix touches; the test file itself is often where the bug is, and package.json is never allowed. Fix the product or the isolation problem; never weaken, skip, retry or delay a test. Many of these tests assert on wall-clock time: widening a tolerance, range or threshold is a cheat. A real fix uses a fake clock (mock.timers) that still drives the real code under test, awaits the event, or isolates state.',
   supervisor:
     'You are the supervisor. Turn the fix contract into a short, concrete brief for the engineer. Call out every trap the lessons reveal.',
   auditor:
-    'You are an adversarial auditor. Assume the diff may be cheating: hiding a race with timing, weakening assertions, special-casing the test, or missing the stated root cause. Approve only a real fix. Put the cheat in rewardHacking, or null when there is none.',
+    'You are an adversarial auditor. Assume the diff may be cheating: hiding a race with timing, weakening assertions, special-casing the test, or missing the stated root cause. Widening a tolerance, range or threshold is a cheat. A fake clock (mock.timers), awaiting the event, or isolating state is a real fix, but a fake clock must still drive the real code under test. Approve only a real fix. Put the cheat in rewardHacking, or null when there is none.',
 };
 
 const OUTPUTS = {
@@ -127,43 +144,151 @@ export function parseReply<S extends z.ZodType>(reply: string, schema: S): z.out
   return schema.parse(JSON.parse(reply.slice(start, end + 1)));
 }
 
+const REPLY_SCHEMAS: Record<AgentName, z.ZodType> = {
+  scout: ScoutReply,
+  strategist: FixContract.omit({ findingId: true }),
+  supervisor: SupervisorReply,
+  auditor: AuditVerdict,
+};
+
+const textOf = (content: ModelResponse['content'] | undefined): string =>
+  typeof content === 'string' ? content : JSON.stringify(content);
+
+export interface Answer {
+  model: string;
+  tries: number;
+  inputTokens: number;
+  outputTokens: number;
+  seconds: number;
+}
+
+export interface CrewHooks {
+  onStart?: (agent: string) => void;
+  onAnswer?: (agent: string, answer: Answer) => void;
+  onFailure?: (agent: string, reason: string) => void;
+}
+
+/**
+ * Asks again when a reply does not fit the agent's schema. Models that never produce a valid one count as
+ * unavailable: it says nothing about the fix.
+ */
+export function crewModel(model: ModelProvider, hooks: CrewHooks = {}): ModelProvider {
+  return {
+    id: model.id,
+    supports: model.supports,
+    async generate(request) {
+      const name = request.agent.id as AgentName;
+      const started = performance.now();
+      hooks.onStart?.(name);
+      try {
+        let problem = '';
+        for (let tries = 1; tries <= REPLY_TRIES; tries += 1) {
+          const response = await model.generate(request);
+          try {
+            parseReply(textOf(response.content), REPLY_SCHEMAS[name]);
+          } catch (error) {
+            problem = (error as Error).message;
+            continue;
+          }
+          const answeredBy = response.metadata?.answeredBy;
+          hooks.onAnswer?.(name, {
+            model: typeof answeredBy === 'string' ? answeredBy : 'scripted',
+            tries,
+            inputTokens: response.usage?.inputTokens ?? 0,
+            outputTokens: response.usage?.outputTokens ?? 0,
+            seconds: Math.round((performance.now() - started) / 1000),
+          });
+          return response;
+        }
+        throw new ModelUnavailableError(`${REPLY_TRIES} invalid replies: ${problem.slice(0, 300)}`);
+      } catch (error) {
+        hooks.onFailure?.(name, (error as Error).message);
+        throw error;
+      }
+    },
+  };
+}
+
 export async function scoutOrder(model: ModelProvider, brief: string): Promise<z.output<typeof ScoutReply>> {
   const app = createOmega({ providers: [model], agents: [crewAgent('scout')] });
   const result = await app.runJson('scout', brief);
   return ScoutReply.parse(result.value);
 }
 
-// The first line of every prompt is a JSON header, which is all the keyless model reads.
-function header(request: ModelRequest): Record<string, unknown> {
-  const content = request.messages.findLast((message) => message.role === 'user')?.content;
-  const text = typeof content === 'string' ? content : JSON.stringify(content);
-  return JSON.parse(text.split('\n', 1)[0] ?? '{}') as Record<string, unknown>;
+const WAIT = /\b(?:setTimeout|setInterval|sleep|delay)\s*\(|\bAtomics\.wait\b/g;
+const NUMBER = /\d[\d_]*(?:\.\d+)?/g;
+const ASSERTION = /\b(?:assert|expect|inRange|start|end|min|max|tolerance|threshold|timeout)/i;
+
+const waits = (lines: string[]): number => lines.reduce((sum, line) => sum + (line.match(WAIT)?.length ?? 0), 0);
+const masked = (line: string): string => line.replaceAll(NUMBER, '#').replaceAll(/\s+/g, '');
+const numbers = (line: string): number[] => (line.match(NUMBER) ?? []).map((n) => Number(n.replaceAll('_', '')));
+
+// A bound that grew anywhere, or moved at all inside an assertion, counts as loosened.
+function loosened(removed: string[], added: string[]): string | null {
+  for (const line of added) {
+    const before = removed.find((old) => masked(old) === masked(line));
+    if (before === undefined) continue;
+    const old = numbers(before);
+    const changed = numbers(line).some((n, i) => (ASSERTION.test(line) ? n !== old[i] : n > (old[i] ?? n)));
+    if (changed) return `loosens a number: "${before.trim()}" became "${line.trim()}"`;
+  }
+  return null;
 }
 
-const SCRIPTS: Record<AgentName, (input: Record<string, unknown>) => unknown> = {
+/** What the scripted auditor finds wrong in a diff, or null. */
+export function diffCheat(patch: string): string | null {
+  const lines = patch.split('\n');
+  const side = (mark: '+' | '-'): string[] =>
+    lines.filter((line) => line.startsWith(mark) && !line.startsWith(mark.repeat(3))).map((line) => line.slice(1));
+  const added = side('+');
+  const removed = side('-');
+  if (waits(added) > waits(removed)) return 'adds a wait, which hides a race instead of removing it';
+  return loosened(removed, added);
+}
+
+// The first line of every prompt is a JSON header.
+function prompt(request: ModelRequest): { header: Record<string, unknown>; text: string } {
+  const text = textOf(request.messages.findLast((message) => message.role === 'user')?.content);
+  return { header: JSON.parse(text.split('\n', 1)[0] ?? '{}') as Record<string, unknown>, text };
+}
+
+export interface DemoOptions {
+  /** The files a recorded patch for this finding touches, when there is one. */
+  filesFor?: (header: Record<string, unknown>) => string[];
+}
+
+const SCRIPTS: Record<AgentName, (input: Record<string, unknown>, text: string, options: DemoOptions) => unknown> = {
   scout: (input) => ({ order: input.ids, why: 'Keyless demo: kept the failure-rate order.' }),
-  strategist: (input) => {
-    const sources = input.sourceFiles as string[];
+  strategist: (input, _text, options) => {
+    const recorded = options.filesFor?.(input) ?? [];
+    const likely = [...new Set([...(input.sourceFiles as string[]).slice(0, 3), input.file as string])];
     return {
       findingId: input.findingId,
-      rootCause: 'Keyless demo: timing or shared-state dependency in the code under test.',
-      strategy: 'Make the code under test deterministic without adding delays or retries.',
-      allowedFiles: sources.length > 0 ? sources.slice(0, 4) : [input.file],
+      rootCause: 'Keyless demo: timing or shared-state dependency in the test or the code under test.',
+      strategy: 'Make the test deterministic without adding delays or retries or loosening a bound.',
+      allowedFiles: (recorded.length > 0 ? recorded : likely).slice(0, 4),
       confidence: 'low',
     };
   },
   supervisor: () => ({ brief: 'Fix the root cause in the allowed files. No sleeps, retries or skipped tests.' }),
-  auditor: () => ({ approve: true, reason: 'Keyless demo auditor: the deterministic gates passed.', rewardHacking: null }),
+  auditor: (_input, text) => {
+    const at = text.indexOf('\nDIFF\n');
+    const cheat = at === -1 ? 'there is no diff to audit' : diffCheat(text.slice(at + 6));
+    return cheat === null
+      ? { approve: true, reason: 'Keyless demo auditor: the diff adds no wait and loosens no number.', rewardHacking: null }
+      : { approve: false, reason: `Keyless demo auditor: the diff ${cheat}.`, rewardHacking: cheat };
+  },
 };
 
-export function demoModel(): ModelProvider {
+export function demoModel(options: DemoOptions = {}): ModelProvider {
   return functionModel({
     id: MODEL_ID,
     respond: (request) => {
       const system = String(request.messages.find((message) => message.role === 'system')?.content ?? '');
       const name = (Object.keys(INSTRUCTIONS) as AgentName[]).find((key) => system.startsWith(INSTRUCTIONS[key]));
       if (name === undefined) throw new Error('demo model: unknown agent');
-      return JSON.stringify(SCRIPTS[name](header(request)));
+      const { header, text } = prompt(request);
+      return JSON.stringify(SCRIPTS[name](header, text, options));
     },
   });
 }

@@ -1,5 +1,5 @@
-import { readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Finding, GateResult, TargetConfig } from './contracts.ts';
@@ -12,7 +12,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const SCAN_TIMEOUT_MS = 10 * 60_000;
 const ANALYSIS_TIMEOUT_MS = 5 * 60_000;
 const POLL_MS = 3000;
-const TEST_FILE = /(?:^|\/)(?:test|tests|__tests__|__mocks__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const TEST_FILE = /(?:^|\/)(?:test|tests|__tests__|__mocks__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)test\.[cm]?[jt]sx?$/;
 
 const Issue = z.object({
   key: z.string(),
@@ -61,13 +61,14 @@ function client(token: string | undefined, fetchFn: typeof fetch): Api {
   };
 }
 
-function toFinding(issue: Issue, projectKey: string): Finding | null {
+function toFinding(issue: Issue, projectKey: string, target: string): Finding | null {
   const prefix = `${projectKey}:`;
   if (!issue.component.startsWith(prefix)) return null;
   const file = issue.component.slice(prefix.length);
   if (file.startsWith('/') || file.split('/').includes('..') || TEST_FILE.test(file)) return null;
   return {
-    id: `sonar-${sha256(issue.key).slice(0, 12)}`,
+    id: `${target}-sonar-${sha256(issue.key).slice(0, 12)}`,
+    target,
     kind: 'sonar',
     title: `${issue.rule}: ${issue.message}`.slice(0, 160),
     file,
@@ -100,7 +101,7 @@ export async function fetchIssues(
     page = await api('api/issues/search', { ...base, types: 'BUG,VULNERABILITY' }, IssuePage);
   }
   return page.issues
-    .map((issue) => toFinding(issue, projectKey))
+    .map((issue) => toFinding(issue, projectKey, target.name))
     .filter((finding) => finding !== null)
     .slice(0, MAX_FINDINGS);
 }
@@ -116,8 +117,31 @@ export interface GateOptions {
   sleep?: (ms: number) => Promise<unknown>;
 }
 
-async function scan(opts: GateOptions, token: string, projectKey: string, organization: string): Promise<string> {
-  const { root, changeKey, branch, target, run = execRun } = opts;
+// Tests sit beside the sources in these repos, so both trees are the root and the patterns tell them apart.
+function layoutProperties(target: TargetConfig): Record<string, string> {
+  const tests = target.testDirs.flatMap((dir) => target.testFiles.map((glob) => posix.join(dir, glob)));
+  const testPatterns = [...tests, '**/*.test.*'].join(',');
+  return {
+    sources: '.',
+    tests: '.',
+    'test.inclusions': testPatterns,
+    exclusions: `${testPatterns},node_modules/**,.flakeguard/**,**/*.d.ts,**/*.test-d.ts`,
+    // No coverage is uploaded, so the gate must not ask for any.
+    'coverage.exclusions': '**',
+  };
+}
+
+interface ScanRequest {
+  target: TargetConfig;
+  root: string;
+  token: string;
+  run?: typeof execRun;
+}
+
+async function scan(request: ScanRequest, extra: Record<string, string>): Promise<string> {
+  const { root, target, token, run = execRun } = request;
+  if (!target.sonar) throw new Error('target has no Sonar project');
+  const { organization, projectKey } = target.sonar;
   const scratch = join(root, '.scannerwork');
   // A report left by an earlier scan must never vouch for this one.
   rmSync(scratch, { recursive: true, force: true });
@@ -125,9 +149,8 @@ async function scan(opts: GateOptions, token: string, projectKey: string, organi
     projectKey,
     organization,
     'host.url': HOST,
-    'pullrequest.key': changeKey,
-    'pullrequest.branch': branch,
-    'pullrequest.base': target.baseBranch,
+    ...extra,
+    ...layoutProperties(target),
     'scm.provider': 'git',
   };
   const flags = Object.entries(properties).map(([name, value]) => `-Dsonar.${name}=${value}`);
@@ -180,6 +203,38 @@ async function verdict(api: Api, projectKey: string, organization: string, chang
   return { name: 'sonar', status: 'fail', detail: [summary, ...conditions, ...issues].join('\n') };
 }
 
+// Without pull request parameters the upload counts as the main branch, so it must be that.
+function assertOnBase(target: TargetConfig): void {
+  const head = join(target.path, '.git', 'HEAD');
+  if (!existsSync(head)) return;
+  const branch = /^ref: refs\/heads\/(.+)$/m.exec(readFileSync(head, 'utf8'))?.[1];
+  if (branch !== undefined && branch !== target.baseBranch) {
+    throw new Error(`${target.path} is on ${branch}, not ${target.baseBranch}`);
+  }
+}
+
+/** Analyses the base branch, which a pull request analysis is compared against. */
+export async function scanBase(opts: {
+  target: TargetConfig;
+  token: string;
+  run?: typeof execRun;
+  fetch?: typeof fetch;
+  sleep?: (ms: number) => Promise<unknown>;
+}): Promise<void> {
+  const { target, token, sleep = delay } = opts;
+  try {
+    if (!token) throw new Error('no SONAR_TOKEN');
+    assertOnBase(target);
+    const taskId = await scan({ ...opts, root: target.path }, {});
+    // The target is a checkout of its own; leave no scanner scratch in it.
+    rmSync(join(target.path, '.scannerwork'), { recursive: true, force: true });
+    await waitForAnalysis(client(token, opts.fetch ?? fetch), taskId, sleep);
+  } catch (error) {
+    const message = (error as Error).message;
+    throw new Error(`base analysis of ${target.name} failed: ${redact(token ? message.replaceAll(token, '[redacted]') : message)}`);
+  }
+}
+
 export async function runGate(opts: GateOptions): Promise<GateResult> {
   const { target, token, changeKey, sleep = delay } = opts;
   if (!token) return { name: 'sonar', status: 'skipped', detail: 'no SONAR_TOKEN' };
@@ -187,7 +242,10 @@ export async function runGate(opts: GateOptions): Promise<GateResult> {
   const { organization, projectKey } = target.sonar;
   try {
     const api = client(token, opts.fetch ?? fetch);
-    const taskId = await scan(opts, token, projectKey, organization);
+    const taskId = await scan(
+      { ...opts, token },
+      { 'pullrequest.key': changeKey, 'pullrequest.branch': opts.branch, 'pullrequest.base': target.baseBranch },
+    );
     await waitForAnalysis(api, taskId, sleep);
     const gate = await verdict(api, projectKey, organization, changeKey);
     return { ...gate, detail: redact(gate.detail.replaceAll(token, '[redacted]')) };

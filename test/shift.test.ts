@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { demoModel, fallbackModel } from '../src/agents.ts';
@@ -12,6 +12,7 @@ import type { Deps } from '../src/workflow.ts';
 const MINUTE = 60_000;
 const finding: Finding = {
   id: 'order-ships',
+  target: 'demo',
   kind: 'flaky',
   title: 'ships is flaky',
   file: 'test/order.test.ts',
@@ -28,11 +29,21 @@ const finding: Finding = {
 /** A clock that only soak runs move, so deadlines are reached without waiting. */
 function world(dir: string, overrides: Partial<Deps> = {}) {
   const clock = { now: Date.parse('2026-01-01T00:00:00Z') };
-  const calls = { soak: 0, tirion: 0, reconciled: [] as unknown[], reports: [] as ShiftState[] };
+  const calls = { soak: 0, tirion: 0, seeds: [] as string[], reconciled: [] as unknown[], reports: [] as ShiftState[] };
   const deps: Deps = {
     model: demoModel(),
     now: () => new Date(clock.now),
-    soakOnce: (_target, _root, seed) => {
+    addRun: (tallies, target, run) => {
+      for (const { file, name, passed } of run.results) {
+        let tally = tallies.find((item) => item.target === target && item.file === file && item.name === name);
+        if (!tally) tallies.push((tally = { target, file, name, runs: 0, failures: 0, failSeeds: [], message: '' }));
+        tally.runs += 1;
+        tally.failures += passed ? 0 : 1;
+      }
+    },
+    scanBase: () => {},
+    soakOnce: (target, _root, seed) => {
+      calls.seeds.push(`${target.name}:${seed}`);
       calls.soak += 1;
       clock.now += 10 * MINUTE;
       return { seed, results: [{ file: 'test/order.test.ts', name: 'ships', passed: true }], crashed: false };
@@ -42,7 +53,10 @@ function world(dir: string, overrides: Partial<Deps> = {}) {
     runSonarGate: () => ({ name: 'sonar', status: 'pass', detail: 'ok' }),
     git: () => '',
     createWorktree: () => ({ path: join(dir, 'wt'), branch: 'flakeguard/order-ships-a1', baseSha: 'base' }),
-    reconcileWorktree: (_target, taskId, attempt, sha) => void calls.reconciled.push([taskId, attempt, sha]),
+    reconcileWorktree: (_target, taskId, attempt, shiftKey, sha) => {
+      calls.reconciled.push([taskId, attempt, shiftKey, sha]);
+      return { removedLocks: 2, dirtyFiles: 3, resetTo: 'base', killedOrphan: true };
+    },
     commitAll: () => 'abc123',
     diffFor: () => ({ patch: '+fixed', files: [{ path: 'src/order.ts', added: 1, removed: 1 }] }),
     openDraftPr: () => 'https://example.invalid/pr/1',
@@ -72,6 +86,7 @@ function setup(t: { after(fn: () => void): void }): { dir: string; options: Shif
     setup: [],
     runner: 'node' as const,
     testDirs: ['.'],
+    testFiles: ['test/**/*.test.*'],
     protectedPaths: [],
     sonar: null,
     jitterMs: 0,
@@ -79,7 +94,15 @@ function setup(t: { after(fn: () => void): void }): { dir: string; options: Shif
     verifyRuns: 1,
     maxAttempts: 2,
   };
-  const options = { target, hours: 1, demo: true, stateDir: join(dir, 'state'), sonarToken: null, tirion: { model: 'm', profile: 'p', timeoutS: 1 } };
+  const options: ShiftOptions = {
+    targets: [target],
+    hours: 1,
+    demo: true,
+    stateDir: join(dir, 'state'),
+    runsDir: join(dir, 'runs'),
+    sonarToken: null,
+    tirion: { model: 'm', profile: 'p', timeoutS: 1 },
+  };
   return { dir, options };
 }
 
@@ -131,8 +154,79 @@ test('after a restart the shift resumes the task and keeps the original deadline
   assert.equal(after.deadline, before.deadline);
   assert.equal(after.tasks[0]?.status, 'shipped');
   assert.deepEqual(after.recoveries.map((r) => [r.taskId, r.step, r.stepsSkipped]), [['order-ships', 'tirion_fix', 4]]);
-  assert.deepEqual(second.calls.reconciled, [['order-ships', 1, 'base']]);
-  assert.match(readFileSync(join(runDir, 'night-shift.log'), 'utf8'), /RECOVERED resuming order-ships at tirion_fix; 4 finished steps skipped/);
+  assert.deepEqual(second.calls.reconciled, [['order-ships', 1, before.shiftId.slice(-8), 'base']]);
+  const logDir = join(options.runsDir, after.shiftId);
+  assert.match(
+    readFileSync(join(logDir, 'night-shift.log'), 'utf8'),
+    /RECOVERED resuming order-ships at tirion_fix; 4 finished steps skipped, 2 stale locks removed, 3 dirty files reset, orphaned Tirion stopped\n/,
+  );
+  assert.ok(!existsSync(join(runDir, 'night-shift.log')), 'logs live under runs/, state under state/');
+});
+
+test('one shift watches a fleet, and a seed tallied before a crash is not counted again', async (t) => {
+  const { dir, options } = setup(t);
+  const other = { ...options.targets[0]!, name: 'other', iterationsPerCycle: 1 };
+  const fleet = { ...options, targets: [options.targets[0]!, other], untilIdle: true };
+  const first = world(dir, { classify: () => [] });
+  // Dies after the tallies of seed 1 are saved for both targets, before the shift state moves on.
+  let reached = (): void => {};
+  const stuck = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  first.deps.soakOnce = (target, _root, seed) => {
+    if (seed === 2) {
+      reached();
+      return new Promise<never>(() => {});
+    }
+    return { seed, results: [{ file: 'test/order.test.ts', name: target.name, passed: false }], crashed: false };
+  };
+  void runShift(fleet, first.deps);
+  await stuck;
+  const runDir = currentRunDir(options.stateDir)!;
+  const state = readState(runDir)!;
+  writeFileSync(join(runDir, 'state.json'), JSON.stringify({ ...state, nextSeed: 1 }));
+
+  const second = world(dir, { classify: () => [{ ...finding, target: 'other', id: 'other-ships' }] });
+  second.clock.now = first.clock.now;
+  const after = await runShift(fleet, second.deps);
+  assert.equal(after.shiftId, state.shiftId);
+  assert.deepEqual(after.targets, ['demo', 'other']);
+  // Seed 1 was tallied for both targets before the crash, so the resumed shift starts at seed 2.
+  assert.deepEqual(second.calls.seeds.slice(0, 2), ['demo:2', 'other:2']);
+  const saved = JSON.parse(readFileSync(join(runDir, 'tallies.json'), 'utf8')) as { tallies: { target: string; name: string; runs: number }[] };
+  assert.equal(saved.tallies.find((tally) => tally.name === 'other')?.runs, 1);
+  const lines = readFileSync(join(runDir, 'runs.jsonl'), 'utf8').trim().split('\n');
+  assert.deepEqual(Object.keys(JSON.parse(lines[0]!)), ['target', 'seed', 'tests', 'failed', 'crashed', 'durationMs']);
+  assert.equal(after.tasks[0]?.status, 'shipped');
+  assert.equal(after.status, 'finished');
+});
+
+test('with until-idle a shift finishes once its queue is worked, not at the deadline', async (t) => {
+  const { dir, options } = setup(t);
+  const { deps, calls } = world(dir);
+  const state = await runShift({ ...options, untilIdle: true }, deps);
+  assert.equal(state.cycle, 1);
+  assert.equal(calls.soak, 3, 'two soak runs and one verify run');
+  assert.equal(state.status, 'finished');
+});
+
+test('a shift on other targets starts fresh', async (t) => {
+  const { dir, options } = setup(t);
+  const first = world(dir);
+  let reached = (): void => {};
+  const inTirion = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  first.deps.runTirion = () => {
+    reached();
+    return new Promise<never>(() => {});
+  };
+  void runShift(options, first.deps);
+  await inTirion;
+  const before = readState(currentRunDir(options.stateDir)!)!;
+  const targets = [{ ...options.targets[0]!, name: 'other' }];
+  const after = await runShift({ ...options, targets }, world(dir, { classify: () => [] }).deps);
+  assert.notEqual(after.shiftId, before.shiftId);
 });
 
 test('a finished shift is not resumed, and a broken soak ends early instead of spinning', async (t) => {
