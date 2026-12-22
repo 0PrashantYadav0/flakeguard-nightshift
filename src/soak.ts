@@ -196,7 +196,8 @@ function findingId(target: string, file: string, name: string): string {
   const prefix = target.slice(0, ID_CAP - hash.length - 1);
   const words = name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const label = words.join('-').slice(0, Math.max(0, ID_CAP - prefix.length - hash.length - 2));
-  return [prefix, label.replace(/-+$/, ''), hash].filter(Boolean).join('-');
+  // The words are joined by single hyphens, so the cut can leave at most one at the end.
+  return [prefix, label.replace(/-$/, ''), hash].filter(Boolean).join('-');
 }
 
 function toFinding({ target, file, name, runs, failures, failSeeds, message }: Tally): Finding {

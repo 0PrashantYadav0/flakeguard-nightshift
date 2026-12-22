@@ -192,17 +192,18 @@ function bracketDepth(code: string): number {
 function statements(side: SideLine[]): SideLine[][] {
   const code = side.map(({ text }) => text.replace(STRING_OR_COMMENT, '""'));
   const found: SideLine[][] = [];
+  // One past the last statement found: its lines do not start another.
+  let end = 0;
   for (let start = 0; start < side.length; start++) {
     const call = ASSERTION.exec(code[start] ?? '');
-    if (call === null) continue;
+    if (start < end || call === null) continue;
     let depth = bracketDepth((code[start] ?? '').slice(call.index));
-    let end = start + 1;
+    end = start + 1;
     while (end < side.length && (depth > 0 || /^\s*\./.test(code[end] ?? ''))) {
       depth += bracketDepth(code[end] ?? '');
       end++;
     }
     found.push(side.slice(start, end));
-    start = end - 1;
   }
   return found;
 }
@@ -213,9 +214,16 @@ interface Snippet {
   masked: string;
 }
 
+// Layout and trailing punctuation are not part of what is asserted.
+function normal(text: string): string {
+  const code = text.replace(/\s+/g, '').replace(/,(?=[)\]}])/g, '');
+  // Counted from the end: a `[,;]+$` pattern backtracks over every run of them.
+  let end = code.length;
+  while (end > 0 && ',;'.includes(code.charAt(end - 1))) end--;
+  return code.slice(0, end);
+}
+
 function snippet(lines: SideLine[]): Snippet {
-  // Layout and trailing punctuation are not part of what is asserted.
-  const normal = (text: string): string => text.replace(/\s+/g, '').replace(/,(?=[)\]}])|[,;]+$/g, '');
   const text = lines.map((line) => line.text).join('\n');
   const line = lines.find((entry) => entry.changed)?.line ?? 0;
   return { line, exact: normal(text), masked: normal(text.replace(NUMBERS, '#')) };

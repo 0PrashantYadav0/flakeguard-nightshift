@@ -1,7 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import type { z } from 'zod';
+
+/** Resolves a path given on the command line, refusing one that leads out of `base`. */
+export function pathInside(base: string, path: string): string {
+  const full = resolve(path);
+  if (!full.startsWith(resolve(base) + sep)) throw new Error(`${full} is outside ${resolve(base)}`);
+  return full;
+}
 
 export function writeJsonAtomic(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true });

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { z } from 'zod';
-import { appendJsonl, createLogger, readJson, redact, sha256, writeJsonAtomic } from '../src/store.ts';
+import { appendJsonl, createLogger, pathInside, readJson, redact, sha256, writeJsonAtomic } from '../src/store.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'flakeguard-store-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -27,6 +27,13 @@ test('readJson returns null when missing and throws when invalid', () => {
   writeFileSync(path, '{"n":');
   assert.throws(() => readJson(path, Schema), SyntaxError);
   assert.throws(() => readJson(dir, Schema), { code: 'EISDIR' });
+});
+
+test('pathInside resolves a path under the base and refuses any other', () => {
+  assert.equal(pathInside(dir, join(dir, 'a', '..', 'b.json')), join(dir, 'b.json'));
+  for (const path of [dir, join(dir, '..', 'b.json'), `${dir}-sibling/b.json`, '/etc/passwd']) {
+    assert.throws(() => pathInside(dir, path), / is outside /, path);
+  }
 });
 
 test('appendJsonl appends one line per value', () => {

@@ -121,7 +121,8 @@ async function recoverTask(shift: Shift, task: TaskRecord | undefined): Promise<
   );
 }
 
-const sameNames = (a: string[], b: string[]): boolean => a.length === b.length && a.toSorted().join() === b.toSorted().join();
+const sorted = (names: string[]): string => names.toSorted((a, b) => a.localeCompare(b)).join();
+const sameNames = (a: string[], b: string[]): boolean => a.length === b.length && sorted(a) === sorted(b);
 
 async function openShift(options: ShiftOptions, deps: Deps): Promise<Shift> {
   const previousDir = currentRunDir(options.stateDir);

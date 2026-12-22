@@ -14,7 +14,7 @@ import { currentRunDir, readState, runShift } from './shift.ts';
 import type { ShiftOptions } from './shift.ts';
 import { addRun, classify, soakOnce } from './soak.ts';
 import { fetchIssues, runGate, scanBase } from './sonar.ts';
-import { readJson } from './store.ts';
+import { pathInside, readJson } from './store.ts';
 import { buildFixPrompt, runTirion } from './tirion.ts';
 import type { Deps } from './workflow.ts';
 
@@ -129,7 +129,7 @@ async function main(argv: string[]): Promise<void> {
     },
   });
   if (command === 'shift' && values.target) {
-    const targets = loadFleet(resolve(values.target));
+    const targets = loadFleet(pathInside(ROOT, values.target));
     await shift({ targets, hours: Number(values.hours ?? '6.2'), demo: false, untilIdle: values['until-idle'] ?? false });
   } else if (command === 'demo') {
     const targets = [await prepareDemoTarget(ROOT)];
@@ -137,7 +137,7 @@ async function main(argv: string[]): Promise<void> {
     await shift({ targets, hours: Number(values.hours ?? '0.05'), demo: true, untilIdle: true, replay });
   } else if (command === 'report') {
     // `--run` names a shift's state directory.
-    const { runDir, state } = savedShift(values.run ? resolve(values.run) : currentRunDir(STATE_DIR));
+    const { runDir, state } = savedShift(values.run ? pathInside(STATE_DIR, values.run) : currentRunDir(STATE_DIR));
     const { runsDir, lessons } = places(state.mode === 'demo');
     const logDir = join(runsDir, basename(runDir));
     await writeReport(state, logDir, { chain: verify(lessons) });
