@@ -25,10 +25,10 @@ npm run demo -- --replay
 
 ### Kill it mid-fix
 
-Start it with more time, so the deadline does not pass while you work:
+Start it:
 
 ```sh
-npm run demo -- --replay --hours 0.5
+npm run demo -- --replay
 ```
 
 When a line says `soak-verify started on ...` (a fix is being rerun 25 times), run this in a second terminal:

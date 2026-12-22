@@ -22,7 +22,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const STATE_DIR = join(ROOT, 'state');
 const DEMO_PATCHES = join(ROOT, 'fixtures', 'demo-patches');
 const USAGE =
-  'usage: cli.ts shift --target <config.json> [--hours 6.2] [--until-idle] | demo [--hours 0.05] [--replay] | report [--run <dir>] | status';
+  'usage: cli.ts shift --target <config.json> [--hours 6.2] [--until-idle] | demo [--hours 0.5] [--replay] | report [--run <dir>] | status';
 
 function loadFleet(file: string): TargetConfig[] {
   const config = readJson(file, z.union([Fleet, TargetConfig]));
@@ -134,7 +134,7 @@ async function main(argv: string[]): Promise<void> {
   } else if (command === 'demo') {
     const targets = [await prepareDemoTarget(ROOT)];
     const replay = values.replay || !(await tirionUsable(ROOT));
-    await shift({ targets, hours: Number(values.hours ?? '0.05'), demo: true, untilIdle: true, replay });
+    await shift({ targets, hours: Number(values.hours ?? '0.5'), demo: true, untilIdle: true, replay });
   } else if (command === 'report') {
     // `--run` names a shift's state directory.
     const { runDir, state } = savedShift(values.run ? pathInside(STATE_DIR, values.run) : currentRunDir(STATE_DIR));
