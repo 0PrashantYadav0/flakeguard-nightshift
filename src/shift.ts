@@ -198,7 +198,8 @@ async function sonarFindings(shift: Shift): Promise<Finding[]> {
       let issues = readJson(file, z.array(Finding));
       if (issues === null) {
         issues = await deps.fetchIssues(target, options.sonarToken);
-        writeJsonAtomic(file, issues);
+        // A project not analysed yet has none to show; ask again next cycle.
+        if (issues.length > 0) writeJsonAtomic(file, issues);
       }
       found.push(...issues);
     } catch (error) {
