@@ -135,7 +135,7 @@ Start a shift:
 npm run nightshift -- --target targets/your-config.json --hours 6.2
 ```
 
-`--hours` defaults to 6.2. `--until-idle` stops once the queue has been worked. `node src/cli.ts status` shows the current shift. `npm run report` rewrites its report. Logs and the report are in `runs/<shift id>/`.
+This keeps a Mac awake and starts the shift again if its process dies. `--hours` defaults to 6.2. `--until-idle` stops once the queue has been worked. `node src/cli.ts status` shows the current shift. `npm run report` rewrites its report. Logs and the report are in `runs/<shift id>/`.
 
 With SonarQube set up, a shift also queues up to 20 reliability and security issues per project. It uploads the base branch and each proposed fix for analysis, using `npx @sonar/scan`.
 

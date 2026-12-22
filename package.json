@@ -9,7 +9,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "nightshift": "node src/cli.ts shift",
+    "nightshift": "scripts/nightshift.sh",
     "demo": "node src/cli.ts demo",
     "report": "node src/cli.ts report",
     "typecheck": "tsc --noEmit",
