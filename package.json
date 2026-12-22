@@ -1,0 +1,29 @@
+{
+  "name": "flakeguard-nightshift",
+  "version": "0.1.0",
+  "description": "An overnight crew of Omega agents that finds flaky tests and has Tirion fix them behind deterministic gates.",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "nightshift": "node src/cli.ts shift",
+    "demo": "node src/cli.ts demo",
+    "report": "node src/cli.ts report",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "^1.9.0",
+    "@future-agi/omega-memory": "^1.9.0",
+    "fast-xml-parser": "^5.12.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^6.0.3"
+  }
+}
