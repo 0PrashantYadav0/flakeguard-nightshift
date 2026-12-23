@@ -3423,3 +3423,375 @@
 {"ts":"2026-12-22T20:11:03.593Z","event":"soak","message":"debounce-fn seed 939: 17 tests, 0 failures","target":"debounce-fn","seed":939,"tests":17,"failed":[],"crashed":false,"durationMs":3428}
 {"ts":"2026-12-22T20:11:03.947Z","event":"soak","message":"delay seed 940: 9 tests, 0 failures","target":"delay","seed":940,"tests":9,"failed":[],"crashed":false,"durationMs":344}
 {"ts":"2026-12-22T20:11:12.166Z","event":"soak","message":"p-debounce seed 940: 102 tests, 1 failures","target":"p-debounce","seed":940,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8212}
+{"ts":"2026-12-22T20:11:15.872Z","event":"soak","message":"debounce-fn seed 940: 17 tests, 0 failures","target":"debounce-fn","seed":940,"tests":17,"failed":[],"crashed":false,"durationMs":3700}
+{"ts":"2026-12-22T20:11:17.216Z","event":"heartbeat","message":"cycle 95 starting"}
+{"ts":"2026-12-22T20:11:17.630Z","event":"soak","message":"delay seed 941: 9 tests, 0 failures","target":"delay","seed":941,"tests":9,"failed":[],"crashed":false,"durationMs":409}
+{"ts":"2026-12-22T20:11:26.638Z","event":"soak","message":"p-debounce seed 941: 102 tests, 0 failures","target":"p-debounce","seed":941,"tests":102,"failed":[],"crashed":false,"durationMs":9003}
+{"ts":"2026-12-22T20:11:30.271Z","event":"soak","message":"debounce-fn seed 941: 17 tests, 0 failures","target":"debounce-fn","seed":941,"tests":17,"failed":[],"crashed":false,"durationMs":3628}
+{"ts":"2026-12-22T20:11:30.576Z","event":"soak","message":"delay seed 942: 9 tests, 0 failures","target":"delay","seed":942,"tests":9,"failed":[],"crashed":false,"durationMs":295}
+{"ts":"2026-12-22T20:11:39.922Z","event":"soak","message":"p-debounce seed 942: 102 tests, 0 failures","target":"p-debounce","seed":942,"tests":102,"failed":[],"crashed":false,"durationMs":9341}
+{"ts":"2026-12-22T20:11:43.654Z","event":"soak","message":"debounce-fn seed 942: 17 tests, 1 failures","target":"debounce-fn","seed":942,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3726}
+{"ts":"2026-12-22T20:11:44.041Z","event":"soak","message":"delay seed 943: 9 tests, 0 failures","target":"delay","seed":943,"tests":9,"failed":[],"crashed":false,"durationMs":377}
+{"ts":"2026-12-22T20:11:52.654Z","event":"soak","message":"p-debounce seed 943: 102 tests, 1 failures","target":"p-debounce","seed":943,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8607}
+{"ts":"2026-12-22T20:11:56.216Z","event":"soak","message":"debounce-fn seed 943: 17 tests, 0 failures","target":"debounce-fn","seed":943,"tests":17,"failed":[],"crashed":false,"durationMs":3558}
+{"ts":"2026-12-22T20:11:56.573Z","event":"soak","message":"delay seed 944: 9 tests, 0 failures","target":"delay","seed":944,"tests":9,"failed":[],"crashed":false,"durationMs":349}
+{"ts":"2026-12-22T20:12:05.258Z","event":"soak","message":"p-debounce seed 944: 102 tests, 1 failures","target":"p-debounce","seed":944,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8680}
+{"ts":"2026-12-22T20:12:09.023Z","event":"soak","message":"debounce-fn seed 944: 17 tests, 0 failures","target":"debounce-fn","seed":944,"tests":17,"failed":[],"crashed":false,"durationMs":3759}
+{"ts":"2026-12-22T20:12:09.351Z","event":"soak","message":"delay seed 945: 9 tests, 0 failures","target":"delay","seed":945,"tests":9,"failed":[],"crashed":false,"durationMs":317}
+{"ts":"2026-12-22T20:12:15.749Z","event":"heartbeat","message":"cycle 95, 2833 soak runs"}
+{"ts":"2026-12-22T20:12:18.392Z","event":"soak","message":"p-debounce seed 945: 102 tests, 0 failures","target":"p-debounce","seed":945,"tests":102,"failed":[],"crashed":false,"durationMs":9035}
+{"ts":"2026-12-22T20:12:21.972Z","event":"soak","message":"debounce-fn seed 945: 17 tests, 1 failures","target":"debounce-fn","seed":945,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3571}
+{"ts":"2026-12-22T20:12:22.330Z","event":"soak","message":"delay seed 946: 9 tests, 0 failures","target":"delay","seed":946,"tests":9,"failed":[],"crashed":false,"durationMs":347}
+{"ts":"2026-12-22T20:12:30.867Z","event":"soak","message":"p-debounce seed 946: 102 tests, 1 failures","target":"p-debounce","seed":946,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8531}
+{"ts":"2026-12-22T20:12:34.539Z","event":"soak","message":"debounce-fn seed 946: 17 tests, 0 failures","target":"debounce-fn","seed":946,"tests":17,"failed":[],"crashed":false,"durationMs":3667}
+{"ts":"2026-12-22T20:12:34.996Z","event":"soak","message":"delay seed 947: 9 tests, 2 failures","target":"delay","seed":947,"tests":9,"failed":["test.js::returns a resolved promise","test.js::resolution can be aborted with an AbortSignal"],"crashed":false,"durationMs":447}
+{"ts":"2026-12-22T20:12:43.703Z","event":"soak","message":"p-debounce seed 947: 102 tests, 1 failures","target":"p-debounce","seed":947,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8702}
+{"ts":"2026-12-22T20:12:47.301Z","event":"soak","message":"debounce-fn seed 947: 17 tests, 0 failures","target":"debounce-fn","seed":947,"tests":17,"failed":[],"crashed":false,"durationMs":3592}
+{"ts":"2026-12-22T20:12:47.650Z","event":"soak","message":"delay seed 948: 9 tests, 0 failures","target":"delay","seed":948,"tests":9,"failed":[],"crashed":false,"durationMs":338}
+{"ts":"2026-12-22T20:12:56.675Z","event":"soak","message":"p-debounce seed 948: 102 tests, 0 failures","target":"p-debounce","seed":948,"tests":102,"failed":[],"crashed":false,"durationMs":9005}
+{"ts":"2026-12-22T20:13:00.278Z","event":"soak","message":"debounce-fn seed 948: 17 tests, 1 failures","target":"debounce-fn","seed":948,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3598}
+{"ts":"2026-12-22T20:13:00.722Z","event":"soak","message":"delay seed 949: 9 tests, 1 failures","target":"delay","seed":949,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":433}
+{"ts":"2026-12-22T20:13:09.878Z","event":"soak","message":"p-debounce seed 949: 102 tests, 1 failures","target":"p-debounce","seed":949,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":9150}
+{"ts":"2026-12-22T20:13:13.449Z","event":"soak","message":"debounce-fn seed 949: 17 tests, 0 failures","target":"debounce-fn","seed":949,"tests":17,"failed":[],"crashed":false,"durationMs":3566}
+{"ts":"2026-12-22T20:13:13.829Z","event":"soak","message":"delay seed 950: 9 tests, 0 failures","target":"delay","seed":950,"tests":9,"failed":[],"crashed":false,"durationMs":371}
+{"ts":"2026-12-22T20:13:22.693Z","event":"soak","message":"p-debounce seed 950: 102 tests, 0 failures","target":"p-debounce","seed":950,"tests":102,"failed":[],"crashed":false,"durationMs":8859}
+{"ts":"2026-12-22T20:13:26.415Z","event":"soak","message":"debounce-fn seed 950: 17 tests, 1 failures","target":"debounce-fn","seed":950,"tests":17,"failed":["test.js::calling the debounced function from inside the input function"],"crashed":false,"durationMs":3717}
+{"ts":"2026-12-22T20:13:28.032Z","event":"heartbeat","message":"cycle 96 starting"}
+{"ts":"2026-12-22T20:13:28.374Z","event":"soak","message":"delay seed 951: 9 tests, 0 failures","target":"delay","seed":951,"tests":9,"failed":[],"crashed":false,"durationMs":337}
+{"ts":"2026-12-22T20:13:37.495Z","event":"soak","message":"p-debounce seed 951: 102 tests, 0 failures","target":"p-debounce","seed":951,"tests":102,"failed":[],"crashed":false,"durationMs":9114}
+{"ts":"2026-12-22T20:13:41.177Z","event":"soak","message":"debounce-fn seed 951: 17 tests, 0 failures","target":"debounce-fn","seed":951,"tests":17,"failed":[],"crashed":false,"durationMs":3678}
+{"ts":"2026-12-22T20:13:41.531Z","event":"soak","message":"delay seed 952: 9 tests, 0 failures","target":"delay","seed":952,"tests":9,"failed":[],"crashed":false,"durationMs":344}
+{"ts":"2026-12-22T20:13:50.235Z","event":"soak","message":"p-debounce seed 952: 102 tests, 1 failures","target":"p-debounce","seed":952,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8698}
+{"ts":"2026-12-22T20:13:53.980Z","event":"soak","message":"debounce-fn seed 952: 17 tests, 0 failures","target":"debounce-fn","seed":952,"tests":17,"failed":[],"crashed":false,"durationMs":3741}
+{"ts":"2026-12-22T20:13:54.362Z","event":"soak","message":"delay seed 953: 9 tests, 0 failures","target":"delay","seed":953,"tests":9,"failed":[],"crashed":false,"durationMs":371}
+{"ts":"2026-12-22T20:14:03.068Z","event":"soak","message":"p-debounce seed 953: 102 tests, 1 failures","target":"p-debounce","seed":953,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8701}
+{"ts":"2026-12-22T20:14:06.646Z","event":"soak","message":"debounce-fn seed 953: 17 tests, 1 failures","target":"debounce-fn","seed":953,"tests":17,"failed":["test.js::calling the debounced function from inside the input function"],"crashed":false,"durationMs":3572}
+{"ts":"2026-12-22T20:14:06.985Z","event":"soak","message":"delay seed 954: 9 tests, 0 failures","target":"delay","seed":954,"tests":9,"failed":[],"crashed":false,"durationMs":332}
+{"ts":"2026-12-22T20:14:15.857Z","event":"soak","message":"p-debounce seed 954: 102 tests, 0 failures","target":"p-debounce","seed":954,"tests":102,"failed":[],"crashed":false,"durationMs":8866}
+{"ts":"2026-12-22T20:14:19.409Z","event":"soak","message":"debounce-fn seed 954: 17 tests, 0 failures","target":"debounce-fn","seed":954,"tests":17,"failed":[],"crashed":false,"durationMs":3546}
+{"ts":"2026-12-22T20:14:19.772Z","event":"soak","message":"delay seed 955: 9 tests, 0 failures","target":"delay","seed":955,"tests":9,"failed":[],"crashed":false,"durationMs":352}
+{"ts":"2026-12-22T20:14:28.300Z","event":"soak","message":"p-debounce seed 955: 102 tests, 1 failures","target":"p-debounce","seed":955,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8514}
+{"ts":"2026-12-22T20:14:31.967Z","event":"soak","message":"debounce-fn seed 955: 17 tests, 0 failures","target":"debounce-fn","seed":955,"tests":17,"failed":[],"crashed":false,"durationMs":3660}
+{"ts":"2026-12-22T20:14:32.309Z","event":"soak","message":"delay seed 956: 9 tests, 0 failures","target":"delay","seed":956,"tests":9,"failed":[],"crashed":false,"durationMs":332}
+{"ts":"2026-12-22T20:14:41.263Z","event":"soak","message":"p-debounce seed 956: 102 tests, 0 failures","target":"p-debounce","seed":956,"tests":102,"failed":[],"crashed":false,"durationMs":8948}
+{"ts":"2026-12-22T20:14:44.908Z","event":"soak","message":"debounce-fn seed 956: 17 tests, 0 failures","target":"debounce-fn","seed":956,"tests":17,"failed":[],"crashed":false,"durationMs":3640}
+{"ts":"2026-12-22T20:14:45.344Z","event":"soak","message":"delay seed 957: 9 tests, 1 failures","target":"delay","seed":957,"tests":9,"failed":["test.js::returns a promise that is resolved in a random range of time"],"crashed":false,"durationMs":426}
+{"ts":"2026-12-22T20:14:53.863Z","event":"soak","message":"p-debounce seed 957: 102 tests, 1 failures","target":"p-debounce","seed":957,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8513}
+{"ts":"2026-12-22T20:14:57.466Z","event":"soak","message":"debounce-fn seed 957: 17 tests, 0 failures","target":"debounce-fn","seed":957,"tests":17,"failed":[],"crashed":false,"durationMs":3597}
+{"ts":"2026-12-22T20:14:57.857Z","event":"soak","message":"delay seed 958: 9 tests, 0 failures","target":"delay","seed":958,"tests":9,"failed":[],"crashed":false,"durationMs":377}
+{"ts":"2026-12-22T20:15:07.211Z","event":"soak","message":"p-debounce seed 958: 102 tests, 0 failures","target":"p-debounce","seed":958,"tests":102,"failed":[],"crashed":false,"durationMs":9347}
+{"ts":"2026-12-22T20:15:11.000Z","event":"soak","message":"debounce-fn seed 958: 17 tests, 0 failures","target":"debounce-fn","seed":958,"tests":17,"failed":[],"crashed":false,"durationMs":3783}
+{"ts":"2026-12-22T20:15:11.344Z","event":"soak","message":"delay seed 959: 9 tests, 0 failures","target":"delay","seed":959,"tests":9,"failed":[],"crashed":false,"durationMs":324}
+{"ts":"2026-12-22T20:15:20.352Z","event":"soak","message":"p-debounce seed 959: 102 tests, 0 failures","target":"p-debounce","seed":959,"tests":102,"failed":[],"crashed":false,"durationMs":9002}
+{"ts":"2026-12-22T20:15:23.875Z","event":"soak","message":"debounce-fn seed 959: 17 tests, 0 failures","target":"debounce-fn","seed":959,"tests":17,"failed":[],"crashed":false,"durationMs":3515}
+{"ts":"2026-12-22T20:15:24.260Z","event":"soak","message":"delay seed 960: 9 tests, 0 failures","target":"delay","seed":960,"tests":9,"failed":[],"crashed":false,"durationMs":372}
+{"ts":"2026-12-22T20:15:32.563Z","event":"soak","message":"p-debounce seed 960: 102 tests, 1 failures","target":"p-debounce","seed":960,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8297}
+{"ts":"2026-12-22T20:15:36.048Z","event":"soak","message":"debounce-fn seed 960: 17 tests, 0 failures","target":"debounce-fn","seed":960,"tests":17,"failed":[],"crashed":false,"durationMs":3478}
+{"ts":"2026-12-22T20:15:37.532Z","event":"heartbeat","message":"cycle 97 starting"}
+{"ts":"2026-12-22T20:15:37.950Z","event":"soak","message":"delay seed 961: 9 tests, 1 failures","target":"delay","seed":961,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":413}
+{"ts":"2026-12-22T20:15:46.761Z","event":"soak","message":"p-debounce seed 961: 102 tests, 0 failures","target":"p-debounce","seed":961,"tests":102,"failed":[],"crashed":false,"durationMs":8804}
+{"ts":"2026-12-22T20:15:50.454Z","event":"soak","message":"debounce-fn seed 961: 17 tests, 0 failures","target":"debounce-fn","seed":961,"tests":17,"failed":[],"crashed":false,"durationMs":3689}
+{"ts":"2026-12-22T20:15:50.786Z","event":"soak","message":"delay seed 962: 9 tests, 0 failures","target":"delay","seed":962,"tests":9,"failed":[],"crashed":false,"durationMs":322}
+{"ts":"2026-12-22T20:15:59.636Z","event":"soak","message":"p-debounce seed 962: 102 tests, 1 failures","target":"p-debounce","seed":962,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8845}
+{"ts":"2026-12-22T20:16:03.267Z","event":"soak","message":"debounce-fn seed 962: 17 tests, 0 failures","target":"debounce-fn","seed":962,"tests":17,"failed":[],"crashed":false,"durationMs":3625}
+{"ts":"2026-12-22T20:16:03.569Z","event":"soak","message":"delay seed 963: 9 tests, 0 failures","target":"delay","seed":963,"tests":9,"failed":[],"crashed":false,"durationMs":291}
+{"ts":"2026-12-22T20:16:12.642Z","event":"soak","message":"p-debounce seed 963: 102 tests, 0 failures","target":"p-debounce","seed":963,"tests":102,"failed":[],"crashed":false,"durationMs":9067}
+{"ts":"2026-12-22T20:16:15.754Z","event":"heartbeat","message":"cycle 97, 2888 soak runs"}
+{"ts":"2026-12-22T20:16:16.215Z","event":"soak","message":"debounce-fn seed 963: 17 tests, 0 failures","target":"debounce-fn","seed":963,"tests":17,"failed":[],"crashed":false,"durationMs":3566}
+{"ts":"2026-12-22T20:16:16.567Z","event":"soak","message":"delay seed 964: 9 tests, 0 failures","target":"delay","seed":964,"tests":9,"failed":[],"crashed":false,"durationMs":343}
+{"ts":"2026-12-22T20:16:25.608Z","event":"soak","message":"p-debounce seed 964: 102 tests, 1 failures","target":"p-debounce","seed":964,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":9037}
+{"ts":"2026-12-22T20:16:29.102Z","event":"soak","message":"debounce-fn seed 964: 17 tests, 0 failures","target":"debounce-fn","seed":964,"tests":17,"failed":[],"crashed":false,"durationMs":3489}
+{"ts":"2026-12-22T20:16:29.540Z","event":"soak","message":"delay seed 965: 9 tests, 0 failures","target":"delay","seed":965,"tests":9,"failed":[],"crashed":false,"durationMs":427}
+{"ts":"2026-12-22T20:16:38.531Z","event":"soak","message":"p-debounce seed 965: 102 tests, 0 failures","target":"p-debounce","seed":965,"tests":102,"failed":[],"crashed":false,"durationMs":8986}
+{"ts":"2026-12-22T20:16:42.091Z","event":"soak","message":"debounce-fn seed 965: 17 tests, 0 failures","target":"debounce-fn","seed":965,"tests":17,"failed":[],"crashed":false,"durationMs":3554}
+{"ts":"2026-12-22T20:16:42.442Z","event":"soak","message":"delay seed 966: 9 tests, 1 failures","target":"delay","seed":966,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":341}
+{"ts":"2026-12-22T20:16:50.892Z","event":"soak","message":"p-debounce seed 966: 102 tests, 1 failures","target":"p-debounce","seed":966,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8445}
+{"ts":"2026-12-22T20:16:54.458Z","event":"soak","message":"debounce-fn seed 966: 17 tests, 0 failures","target":"debounce-fn","seed":966,"tests":17,"failed":[],"crashed":false,"durationMs":3562}
+{"ts":"2026-12-22T20:16:54.811Z","event":"soak","message":"delay seed 967: 9 tests, 0 failures","target":"delay","seed":967,"tests":9,"failed":[],"crashed":false,"durationMs":342}
+{"ts":"2026-12-22T20:17:04.467Z","event":"soak","message":"p-debounce seed 967: 102 tests, 0 failures","target":"p-debounce","seed":967,"tests":102,"failed":[],"crashed":false,"durationMs":9651}
+{"ts":"2026-12-22T20:17:08.116Z","event":"soak","message":"debounce-fn seed 967: 17 tests, 0 failures","target":"debounce-fn","seed":967,"tests":17,"failed":[],"crashed":false,"durationMs":3643}
+{"ts":"2026-12-22T20:17:08.491Z","event":"soak","message":"delay seed 968: 9 tests, 0 failures","target":"delay","seed":968,"tests":9,"failed":[],"crashed":false,"durationMs":366}
+{"ts":"2026-12-22T20:17:17.338Z","event":"soak","message":"p-debounce seed 968: 102 tests, 0 failures","target":"p-debounce","seed":968,"tests":102,"failed":[],"crashed":false,"durationMs":8841}
+{"ts":"2026-12-22T20:17:20.776Z","event":"soak","message":"debounce-fn seed 968: 17 tests, 0 failures","target":"debounce-fn","seed":968,"tests":17,"failed":[],"crashed":false,"durationMs":3433}
+{"ts":"2026-12-22T20:17:21.159Z","event":"soak","message":"delay seed 969: 9 tests, 0 failures","target":"delay","seed":969,"tests":9,"failed":[],"crashed":false,"durationMs":373}
+{"ts":"2026-12-22T20:17:29.989Z","event":"soak","message":"p-debounce seed 969: 102 tests, 1 failures","target":"p-debounce","seed":969,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8823}
+{"ts":"2026-12-22T20:17:33.577Z","event":"soak","message":"debounce-fn seed 969: 17 tests, 0 failures","target":"debounce-fn","seed":969,"tests":17,"failed":[],"crashed":false,"durationMs":3583}
+{"ts":"2026-12-22T20:17:33.948Z","event":"soak","message":"delay seed 970: 9 tests, 0 failures","target":"delay","seed":970,"tests":9,"failed":[],"crashed":false,"durationMs":361}
+{"ts":"2026-12-22T20:17:42.579Z","event":"soak","message":"p-debounce seed 970: 102 tests, 1 failures","target":"p-debounce","seed":970,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8626}
+{"ts":"2026-12-22T20:17:46.203Z","event":"soak","message":"debounce-fn seed 970: 17 tests, 0 failures","target":"debounce-fn","seed":970,"tests":17,"failed":[],"crashed":false,"durationMs":3618}
+{"ts":"2026-12-22T20:17:47.656Z","event":"heartbeat","message":"cycle 98 starting"}
+{"ts":"2026-12-22T20:17:48.055Z","event":"soak","message":"delay seed 971: 9 tests, 1 failures","target":"delay","seed":971,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":393}
+{"ts":"2026-12-22T20:17:57.420Z","event":"soak","message":"p-debounce seed 971: 102 tests, 0 failures","target":"p-debounce","seed":971,"tests":102,"failed":[],"crashed":false,"durationMs":9361}
+{"ts":"2026-12-22T20:18:01.140Z","event":"soak","message":"debounce-fn seed 971: 17 tests, 0 failures","target":"debounce-fn","seed":971,"tests":17,"failed":[],"crashed":false,"durationMs":3714}
+{"ts":"2026-12-22T20:18:01.530Z","event":"soak","message":"delay seed 972: 9 tests, 0 failures","target":"delay","seed":972,"tests":9,"failed":[],"crashed":false,"durationMs":380}
+{"ts":"2026-12-22T20:18:10.710Z","event":"soak","message":"p-debounce seed 972: 102 tests, 0 failures","target":"p-debounce","seed":972,"tests":102,"failed":[],"crashed":false,"durationMs":9174}
+{"ts":"2026-12-22T20:18:14.471Z","event":"soak","message":"debounce-fn seed 972: 17 tests, 0 failures","target":"debounce-fn","seed":972,"tests":17,"failed":[],"crashed":false,"durationMs":3756}
+{"ts":"2026-12-22T20:18:14.756Z","event":"soak","message":"delay seed 973: 9 tests, 0 failures","target":"delay","seed":973,"tests":9,"failed":[],"crashed":false,"durationMs":275}
+{"ts":"2026-12-22T20:18:23.506Z","event":"soak","message":"p-debounce seed 973: 102 tests, 1 failures","target":"p-debounce","seed":973,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8745}
+{"ts":"2026-12-22T20:18:27.185Z","event":"soak","message":"debounce-fn seed 973: 17 tests, 0 failures","target":"debounce-fn","seed":973,"tests":17,"failed":[],"crashed":false,"durationMs":3674}
+{"ts":"2026-12-22T20:18:27.490Z","event":"soak","message":"delay seed 974: 9 tests, 0 failures","target":"delay","seed":974,"tests":9,"failed":[],"crashed":false,"durationMs":294}
+{"ts":"2026-12-22T20:18:36.268Z","event":"soak","message":"p-debounce seed 974: 102 tests, 0 failures","target":"p-debounce","seed":974,"tests":102,"failed":[],"crashed":false,"durationMs":8772}
+{"ts":"2026-12-22T20:18:39.935Z","event":"soak","message":"debounce-fn seed 974: 17 tests, 0 failures","target":"debounce-fn","seed":974,"tests":17,"failed":[],"crashed":false,"durationMs":3663}
+{"ts":"2026-12-22T20:18:40.355Z","event":"soak","message":"delay seed 975: 9 tests, 0 failures","target":"delay","seed":975,"tests":9,"failed":[],"crashed":false,"durationMs":411}
+{"ts":"2026-12-22T20:18:48.709Z","event":"soak","message":"p-debounce seed 975: 102 tests, 1 failures","target":"p-debounce","seed":975,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8348}
+{"ts":"2026-12-22T20:18:52.372Z","event":"soak","message":"debounce-fn seed 975: 17 tests, 1 failures","target":"debounce-fn","seed":975,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3657}
+{"ts":"2026-12-22T20:18:52.735Z","event":"soak","message":"delay seed 976: 9 tests, 0 failures","target":"delay","seed":976,"tests":9,"failed":[],"crashed":false,"durationMs":354}
+{"ts":"2026-12-22T20:19:01.665Z","event":"soak","message":"p-debounce seed 976: 102 tests, 0 failures","target":"p-debounce","seed":976,"tests":102,"failed":[],"crashed":false,"durationMs":8923}
+{"ts":"2026-12-22T20:19:05.251Z","event":"soak","message":"debounce-fn seed 976: 17 tests, 0 failures","target":"debounce-fn","seed":976,"tests":17,"failed":[],"crashed":false,"durationMs":3580}
+{"ts":"2026-12-22T20:19:05.713Z","event":"soak","message":"delay seed 977: 9 tests, 1 failures","target":"delay","seed":977,"tests":9,"failed":["test.js::returns a promise that is resolved in a random range of time"],"crashed":false,"durationMs":452}
+{"ts":"2026-12-22T20:19:14.359Z","event":"soak","message":"p-debounce seed 977: 102 tests, 1 failures","target":"p-debounce","seed":977,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8640}
+{"ts":"2026-12-22T20:19:17.920Z","event":"soak","message":"debounce-fn seed 977: 17 tests, 1 failures","target":"debounce-fn","seed":977,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3556}
+{"ts":"2026-12-22T20:19:18.252Z","event":"soak","message":"delay seed 978: 9 tests, 0 failures","target":"delay","seed":978,"tests":9,"failed":[],"crashed":false,"durationMs":324}
+{"ts":"2026-12-22T20:19:27.481Z","event":"soak","message":"p-debounce seed 978: 102 tests, 0 failures","target":"p-debounce","seed":978,"tests":102,"failed":[],"crashed":false,"durationMs":9223}
+{"ts":"2026-12-22T20:19:31.145Z","event":"soak","message":"debounce-fn seed 978: 17 tests, 0 failures","target":"debounce-fn","seed":978,"tests":17,"failed":[],"crashed":false,"durationMs":3658}
+{"ts":"2026-12-22T20:19:31.511Z","event":"soak","message":"delay seed 979: 9 tests, 0 failures","target":"delay","seed":979,"tests":9,"failed":[],"crashed":false,"durationMs":356}
+{"ts":"2026-12-22T20:19:40.283Z","event":"soak","message":"p-debounce seed 979: 102 tests, 1 failures","target":"p-debounce","seed":979,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8765}
+{"ts":"2026-12-22T20:19:43.993Z","event":"soak","message":"debounce-fn seed 979: 17 tests, 0 failures","target":"debounce-fn","seed":979,"tests":17,"failed":[],"crashed":false,"durationMs":3704}
+{"ts":"2026-12-22T20:19:44.385Z","event":"soak","message":"delay seed 980: 9 tests, 0 failures","target":"delay","seed":980,"tests":9,"failed":[],"crashed":false,"durationMs":382}
+{"ts":"2026-12-22T20:19:53.261Z","event":"soak","message":"p-debounce seed 980: 102 tests, 1 failures","target":"p-debounce","seed":980,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8869}
+{"ts":"2026-12-22T20:19:56.936Z","event":"soak","message":"debounce-fn seed 980: 17 tests, 0 failures","target":"debounce-fn","seed":980,"tests":17,"failed":[],"crashed":false,"durationMs":3669}
+{"ts":"2026-12-22T20:19:58.239Z","event":"heartbeat","message":"cycle 99 starting"}
+{"ts":"2026-12-22T20:19:58.560Z","event":"soak","message":"delay seed 981: 9 tests, 0 failures","target":"delay","seed":981,"tests":9,"failed":[],"crashed":false,"durationMs":315}
+{"ts":"2026-12-22T20:20:07.305Z","event":"soak","message":"p-debounce seed 981: 102 tests, 0 failures","target":"p-debounce","seed":981,"tests":102,"failed":[],"crashed":false,"durationMs":8739}
+{"ts":"2026-12-22T20:20:10.960Z","event":"soak","message":"debounce-fn seed 981: 17 tests, 0 failures","target":"debounce-fn","seed":981,"tests":17,"failed":[],"crashed":false,"durationMs":3651}
+{"ts":"2026-12-22T20:20:11.321Z","event":"soak","message":"delay seed 982: 9 tests, 0 failures","target":"delay","seed":982,"tests":9,"failed":[],"crashed":false,"durationMs":350}
+{"ts":"2026-12-22T20:20:15.760Z","event":"heartbeat","message":"cycle 99, 2944 soak runs"}
+{"ts":"2026-12-22T20:20:20.381Z","event":"soak","message":"p-debounce seed 982: 102 tests, 0 failures","target":"p-debounce","seed":982,"tests":102,"failed":[],"crashed":false,"durationMs":9054}
+{"ts":"2026-12-22T20:20:23.836Z","event":"soak","message":"debounce-fn seed 982: 17 tests, 0 failures","target":"debounce-fn","seed":982,"tests":17,"failed":[],"crashed":false,"durationMs":3445}
+{"ts":"2026-12-22T20:20:24.234Z","event":"soak","message":"delay seed 983: 9 tests, 0 failures","target":"delay","seed":983,"tests":9,"failed":[],"crashed":false,"durationMs":389}
+{"ts":"2026-12-22T20:20:33.553Z","event":"soak","message":"p-debounce seed 983: 102 tests, 0 failures","target":"p-debounce","seed":983,"tests":102,"failed":[],"crashed":false,"durationMs":9312}
+{"ts":"2026-12-22T20:20:37.082Z","event":"soak","message":"debounce-fn seed 983: 17 tests, 1 failures","target":"debounce-fn","seed":983,"tests":17,"failed":["test.js::calling the debounced function from inside the input function"],"crashed":false,"durationMs":3523}
+{"ts":"2026-12-22T20:20:37.396Z","event":"soak","message":"delay seed 984: 9 tests, 0 failures","target":"delay","seed":984,"tests":9,"failed":[],"crashed":false,"durationMs":303}
+{"ts":"2026-12-22T20:20:46.435Z","event":"soak","message":"p-debounce seed 984: 102 tests, 0 failures","target":"p-debounce","seed":984,"tests":102,"failed":[],"crashed":false,"durationMs":9033}
+{"ts":"2026-12-22T20:20:50.041Z","event":"soak","message":"debounce-fn seed 984: 17 tests, 1 failures","target":"debounce-fn","seed":984,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3599}
+{"ts":"2026-12-22T20:20:50.435Z","event":"soak","message":"delay seed 985: 9 tests, 0 failures","target":"delay","seed":985,"tests":9,"failed":[],"crashed":false,"durationMs":383}
+{"ts":"2026-12-22T20:20:59.250Z","event":"soak","message":"p-debounce seed 985: 102 tests, 1 failures","target":"p-debounce","seed":985,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8809}
+{"ts":"2026-12-22T20:21:02.684Z","event":"soak","message":"debounce-fn seed 985: 17 tests, 0 failures","target":"debounce-fn","seed":985,"tests":17,"failed":[],"crashed":false,"durationMs":3428}
+{"ts":"2026-12-22T20:21:03.079Z","event":"soak","message":"delay seed 986: 9 tests, 0 failures","target":"delay","seed":986,"tests":9,"failed":[],"crashed":false,"durationMs":382}
+{"ts":"2026-12-22T20:21:11.881Z","event":"soak","message":"p-debounce seed 986: 102 tests, 1 failures","target":"p-debounce","seed":986,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8797}
+{"ts":"2026-12-22T20:21:15.563Z","event":"soak","message":"debounce-fn seed 986: 17 tests, 0 failures","target":"debounce-fn","seed":986,"tests":17,"failed":[],"crashed":false,"durationMs":3674}
+{"ts":"2026-12-22T20:21:15.934Z","event":"soak","message":"delay seed 987: 9 tests, 0 failures","target":"delay","seed":987,"tests":9,"failed":[],"crashed":false,"durationMs":357}
+{"ts":"2026-12-22T20:21:24.867Z","event":"soak","message":"p-debounce seed 987: 102 tests, 0 failures","target":"p-debounce","seed":987,"tests":102,"failed":[],"crashed":false,"durationMs":8927}
+{"ts":"2026-12-22T20:21:28.448Z","event":"soak","message":"debounce-fn seed 987: 17 tests, 0 failures","target":"debounce-fn","seed":987,"tests":17,"failed":[],"crashed":false,"durationMs":3575}
+{"ts":"2026-12-22T20:21:28.761Z","event":"soak","message":"delay seed 988: 9 tests, 0 failures","target":"delay","seed":988,"tests":9,"failed":[],"crashed":false,"durationMs":302}
+{"ts":"2026-12-22T20:21:38.009Z","event":"soak","message":"p-debounce seed 988: 102 tests, 0 failures","target":"p-debounce","seed":988,"tests":102,"failed":[],"crashed":false,"durationMs":9242}
+{"ts":"2026-12-22T20:21:41.671Z","event":"soak","message":"debounce-fn seed 988: 17 tests, 0 failures","target":"debounce-fn","seed":988,"tests":17,"failed":[],"crashed":false,"durationMs":3657}
+{"ts":"2026-12-22T20:21:42.001Z","event":"soak","message":"delay seed 989: 9 tests, 0 failures","target":"delay","seed":989,"tests":9,"failed":[],"crashed":false,"durationMs":319}
+{"ts":"2026-12-22T20:21:50.994Z","event":"soak","message":"p-debounce seed 989: 102 tests, 0 failures","target":"p-debounce","seed":989,"tests":102,"failed":[],"crashed":false,"durationMs":8988}
+{"ts":"2026-12-22T20:21:54.771Z","event":"soak","message":"debounce-fn seed 989: 17 tests, 0 failures","target":"debounce-fn","seed":989,"tests":17,"failed":[],"crashed":false,"durationMs":3771}
+{"ts":"2026-12-22T20:21:55.083Z","event":"soak","message":"delay seed 990: 9 tests, 0 failures","target":"delay","seed":990,"tests":9,"failed":[],"crashed":false,"durationMs":302}
+{"ts":"2026-12-22T20:22:03.765Z","event":"soak","message":"p-debounce seed 990: 102 tests, 0 failures","target":"p-debounce","seed":990,"tests":102,"failed":[],"crashed":false,"durationMs":8677}
+{"ts":"2026-12-22T20:22:07.168Z","event":"soak","message":"debounce-fn seed 990: 17 tests, 0 failures","target":"debounce-fn","seed":990,"tests":17,"failed":[],"crashed":false,"durationMs":3396}
+{"ts":"2026-12-22T20:22:08.591Z","event":"heartbeat","message":"cycle 100 starting"}
+{"ts":"2026-12-22T20:22:08.931Z","event":"soak","message":"delay seed 991: 9 tests, 0 failures","target":"delay","seed":991,"tests":9,"failed":[],"crashed":false,"durationMs":335}
+{"ts":"2026-12-22T20:22:17.751Z","event":"soak","message":"p-debounce seed 991: 102 tests, 1 failures","target":"p-debounce","seed":991,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8815}
+{"ts":"2026-12-22T20:22:21.366Z","event":"soak","message":"debounce-fn seed 991: 17 tests, 0 failures","target":"debounce-fn","seed":991,"tests":17,"failed":[],"crashed":false,"durationMs":3606}
+{"ts":"2026-12-22T20:22:21.735Z","event":"soak","message":"delay seed 992: 9 tests, 1 failures","target":"delay","seed":992,"tests":9,"failed":["test.js::delay defaults to 0 ms"],"crashed":false,"durationMs":358}
+{"ts":"2026-12-22T20:22:30.789Z","event":"soak","message":"p-debounce seed 992: 102 tests, 0 failures","target":"p-debounce","seed":992,"tests":102,"failed":[],"crashed":false,"durationMs":9050}
+{"ts":"2026-12-22T20:22:34.356Z","event":"soak","message":"debounce-fn seed 992: 17 tests, 0 failures","target":"debounce-fn","seed":992,"tests":17,"failed":[],"crashed":false,"durationMs":3561}
+{"ts":"2026-12-22T20:22:34.784Z","event":"soak","message":"delay seed 993: 9 tests, 1 failures","target":"delay","seed":993,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":419}
+{"ts":"2026-12-22T20:22:43.873Z","event":"soak","message":"p-debounce seed 993: 102 tests, 0 failures","target":"p-debounce","seed":993,"tests":102,"failed":[],"crashed":false,"durationMs":9083}
+{"ts":"2026-12-22T20:22:47.416Z","event":"soak","message":"debounce-fn seed 993: 17 tests, 1 failures","target":"debounce-fn","seed":993,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3537}
+{"ts":"2026-12-22T20:22:47.714Z","event":"soak","message":"delay seed 994: 9 tests, 0 failures","target":"delay","seed":994,"tests":9,"failed":[],"crashed":false,"durationMs":289}
+{"ts":"2026-12-22T20:22:56.459Z","event":"soak","message":"p-debounce seed 994: 102 tests, 1 failures","target":"p-debounce","seed":994,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8739}
+{"ts":"2026-12-22T20:23:00.024Z","event":"soak","message":"debounce-fn seed 994: 17 tests, 0 failures","target":"debounce-fn","seed":994,"tests":17,"failed":[],"crashed":false,"durationMs":3560}
+{"ts":"2026-12-22T20:23:00.398Z","event":"soak","message":"delay seed 995: 9 tests, 0 failures","target":"delay","seed":995,"tests":9,"failed":[],"crashed":false,"durationMs":365}
+{"ts":"2026-12-22T20:23:09.276Z","event":"soak","message":"p-debounce seed 995: 102 tests, 1 failures","target":"p-debounce","seed":995,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8872}
+{"ts":"2026-12-22T20:23:12.830Z","event":"soak","message":"debounce-fn seed 995: 17 tests, 1 failures","target":"debounce-fn","seed":995,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3547}
+{"ts":"2026-12-22T20:23:13.242Z","event":"soak","message":"delay seed 996: 9 tests, 1 failures","target":"delay","seed":996,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":402}
+{"ts":"2026-12-22T20:23:21.729Z","event":"soak","message":"p-debounce seed 996: 102 tests, 1 failures","target":"p-debounce","seed":996,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8481}
+{"ts":"2026-12-22T20:23:25.268Z","event":"soak","message":"debounce-fn seed 996: 17 tests, 0 failures","target":"debounce-fn","seed":996,"tests":17,"failed":[],"crashed":false,"durationMs":3535}
+{"ts":"2026-12-22T20:23:25.729Z","event":"soak","message":"delay seed 997: 9 tests, 1 failures","target":"delay","seed":997,"tests":9,"failed":["test.js::returns a promise that is resolved in a random range of time"],"crashed":false,"durationMs":452}
+{"ts":"2026-12-22T20:23:34.475Z","event":"soak","message":"p-debounce seed 997: 102 tests, 1 failures","target":"p-debounce","seed":997,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8740}
+{"ts":"2026-12-22T20:23:38.169Z","event":"soak","message":"debounce-fn seed 997: 17 tests, 1 failures","target":"debounce-fn","seed":997,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3687}
+{"ts":"2026-12-22T20:23:38.482Z","event":"soak","message":"delay seed 998: 9 tests, 0 failures","target":"delay","seed":998,"tests":9,"failed":[],"crashed":false,"durationMs":303}
+{"ts":"2026-12-22T20:23:47.526Z","event":"soak","message":"p-debounce seed 998: 102 tests, 0 failures","target":"p-debounce","seed":998,"tests":102,"failed":[],"crashed":false,"durationMs":9038}
+{"ts":"2026-12-22T20:23:51.029Z","event":"soak","message":"debounce-fn seed 998: 17 tests, 0 failures","target":"debounce-fn","seed":998,"tests":17,"failed":[],"crashed":false,"durationMs":3498}
+{"ts":"2026-12-22T20:23:51.362Z","event":"soak","message":"delay seed 999: 9 tests, 0 failures","target":"delay","seed":999,"tests":9,"failed":[],"crashed":false,"durationMs":323}
+{"ts":"2026-12-22T20:24:00.329Z","event":"soak","message":"p-debounce seed 999: 102 tests, 0 failures","target":"p-debounce","seed":999,"tests":102,"failed":[],"crashed":false,"durationMs":8962}
+{"ts":"2026-12-22T20:24:03.821Z","event":"soak","message":"debounce-fn seed 999: 17 tests, 0 failures","target":"debounce-fn","seed":999,"tests":17,"failed":[],"crashed":false,"durationMs":3487}
+{"ts":"2026-12-22T20:24:04.196Z","event":"soak","message":"delay seed 1000: 9 tests, 0 failures","target":"delay","seed":1000,"tests":9,"failed":[],"crashed":false,"durationMs":365}
+{"ts":"2026-12-22T20:24:13.203Z","event":"soak","message":"p-debounce seed 1000: 102 tests, 0 failures","target":"p-debounce","seed":1000,"tests":102,"failed":[],"crashed":false,"durationMs":9002}
+{"ts":"2026-12-22T20:24:15.765Z","event":"heartbeat","message":"cycle 100, 2999 soak runs"}
+{"ts":"2026-12-22T20:24:17.042Z","event":"soak","message":"debounce-fn seed 1000: 17 tests, 0 failures","target":"debounce-fn","seed":1000,"tests":17,"failed":[],"crashed":false,"durationMs":3833}
+{"ts":"2026-12-22T20:24:18.328Z","event":"heartbeat","message":"cycle 101 starting"}
+{"ts":"2026-12-22T20:24:18.650Z","event":"soak","message":"delay seed 1001: 9 tests, 0 failures","target":"delay","seed":1001,"tests":9,"failed":[],"crashed":false,"durationMs":316}
+{"ts":"2026-12-22T20:24:27.386Z","event":"soak","message":"p-debounce seed 1001: 102 tests, 1 failures","target":"p-debounce","seed":1001,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8730}
+{"ts":"2026-12-22T20:24:31.151Z","event":"soak","message":"debounce-fn seed 1001: 17 tests, 0 failures","target":"debounce-fn","seed":1001,"tests":17,"failed":[],"crashed":false,"durationMs":3763}
+{"ts":"2026-12-22T20:24:31.479Z","event":"soak","message":"delay seed 1002: 9 tests, 1 failures","target":"delay","seed":1002,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":321}
+{"ts":"2026-12-22T20:24:40.380Z","event":"soak","message":"p-debounce seed 1002: 102 tests, 0 failures","target":"p-debounce","seed":1002,"tests":102,"failed":[],"crashed":false,"durationMs":8899}
+{"ts":"2026-12-22T20:24:43.970Z","event":"soak","message":"debounce-fn seed 1002: 17 tests, 0 failures","target":"debounce-fn","seed":1002,"tests":17,"failed":[],"crashed":false,"durationMs":3586}
+{"ts":"2026-12-22T20:24:44.326Z","event":"soak","message":"delay seed 1003: 9 tests, 0 failures","target":"delay","seed":1003,"tests":9,"failed":[],"crashed":false,"durationMs":347}
+{"ts":"2026-12-22T20:24:53.068Z","event":"soak","message":"p-debounce seed 1003: 102 tests, 1 failures","target":"p-debounce","seed":1003,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8740}
+{"ts":"2026-12-22T20:24:56.535Z","event":"soak","message":"debounce-fn seed 1003: 17 tests, 0 failures","target":"debounce-fn","seed":1003,"tests":17,"failed":[],"crashed":false,"durationMs":3462}
+{"ts":"2026-12-22T20:24:56.904Z","event":"soak","message":"delay seed 1004: 9 tests, 0 failures","target":"delay","seed":1004,"tests":9,"failed":[],"crashed":false,"durationMs":360}
+{"ts":"2026-12-22T20:25:05.825Z","event":"soak","message":"p-debounce seed 1004: 102 tests, 0 failures","target":"p-debounce","seed":1004,"tests":102,"failed":[],"crashed":false,"durationMs":8916}
+{"ts":"2026-12-22T20:25:09.459Z","event":"soak","message":"debounce-fn seed 1004: 17 tests, 0 failures","target":"debounce-fn","seed":1004,"tests":17,"failed":[],"crashed":false,"durationMs":3629}
+{"ts":"2026-12-22T20:25:09.802Z","event":"soak","message":"delay seed 1005: 9 tests, 0 failures","target":"delay","seed":1005,"tests":9,"failed":[],"crashed":false,"durationMs":335}
+{"ts":"2026-12-22T20:25:18.240Z","event":"soak","message":"p-debounce seed 1005: 102 tests, 1 failures","target":"p-debounce","seed":1005,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8433}
+{"ts":"2026-12-22T20:25:21.764Z","event":"soak","message":"debounce-fn seed 1005: 17 tests, 0 failures","target":"debounce-fn","seed":1005,"tests":17,"failed":[],"crashed":false,"durationMs":3516}
+{"ts":"2026-12-22T20:25:22.128Z","event":"soak","message":"delay seed 1006: 9 tests, 0 failures","target":"delay","seed":1006,"tests":9,"failed":[],"crashed":false,"durationMs":354}
+{"ts":"2026-12-22T20:25:30.948Z","event":"soak","message":"p-debounce seed 1006: 102 tests, 1 failures","target":"p-debounce","seed":1006,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8817}
+{"ts":"2026-12-22T20:25:34.438Z","event":"soak","message":"debounce-fn seed 1006: 17 tests, 1 failures","target":"debounce-fn","seed":1006,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3485}
+{"ts":"2026-12-22T20:25:34.824Z","event":"soak","message":"delay seed 1007: 9 tests, 0 failures","target":"delay","seed":1007,"tests":9,"failed":[],"crashed":false,"durationMs":376}
+{"ts":"2026-12-22T20:25:43.842Z","event":"soak","message":"p-debounce seed 1007: 102 tests, 0 failures","target":"p-debounce","seed":1007,"tests":102,"failed":[],"crashed":false,"durationMs":9013}
+{"ts":"2026-12-22T20:25:47.401Z","event":"soak","message":"debounce-fn seed 1007: 17 tests, 0 failures","target":"debounce-fn","seed":1007,"tests":17,"failed":[],"crashed":false,"durationMs":3554}
+{"ts":"2026-12-22T20:25:47.735Z","event":"soak","message":"delay seed 1008: 9 tests, 0 failures","target":"delay","seed":1008,"tests":9,"failed":[],"crashed":false,"durationMs":326}
+{"ts":"2026-12-22T20:25:56.480Z","event":"soak","message":"p-debounce seed 1008: 102 tests, 1 failures","target":"p-debounce","seed":1008,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8735}
+{"ts":"2026-12-22T20:26:00.098Z","event":"soak","message":"debounce-fn seed 1008: 17 tests, 0 failures","target":"debounce-fn","seed":1008,"tests":17,"failed":[],"crashed":false,"durationMs":3613}
+{"ts":"2026-12-22T20:26:00.568Z","event":"soak","message":"delay seed 1009: 9 tests, 1 failures","target":"delay","seed":1009,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":459}
+{"ts":"2026-12-22T20:26:09.745Z","event":"soak","message":"p-debounce seed 1009: 102 tests, 0 failures","target":"p-debounce","seed":1009,"tests":102,"failed":[],"crashed":false,"durationMs":9171}
+{"ts":"2026-12-22T20:26:13.306Z","event":"soak","message":"debounce-fn seed 1009: 17 tests, 0 failures","target":"debounce-fn","seed":1009,"tests":17,"failed":[],"crashed":false,"durationMs":3556}
+{"ts":"2026-12-22T20:26:13.626Z","event":"soak","message":"delay seed 1010: 9 tests, 0 failures","target":"delay","seed":1010,"tests":9,"failed":[],"crashed":false,"durationMs":311}
+{"ts":"2026-12-22T20:26:22.629Z","event":"soak","message":"p-debounce seed 1010: 102 tests, 0 failures","target":"p-debounce","seed":1010,"tests":102,"failed":[],"crashed":false,"durationMs":8998}
+{"ts":"2026-12-22T20:26:26.344Z","event":"soak","message":"debounce-fn seed 1010: 17 tests, 0 failures","target":"debounce-fn","seed":1010,"tests":17,"failed":[],"crashed":false,"durationMs":3709}
+{"ts":"2026-12-22T20:26:27.660Z","event":"heartbeat","message":"cycle 102 starting"}
+{"ts":"2026-12-22T20:26:27.988Z","event":"soak","message":"delay seed 1011: 9 tests, 0 failures","target":"delay","seed":1011,"tests":9,"failed":[],"crashed":false,"durationMs":323}
+{"ts":"2026-12-22T20:26:36.974Z","event":"soak","message":"p-debounce seed 1011: 102 tests, 0 failures","target":"p-debounce","seed":1011,"tests":102,"failed":[],"crashed":false,"durationMs":8980}
+{"ts":"2026-12-22T20:26:40.807Z","event":"soak","message":"debounce-fn seed 1011: 17 tests, 0 failures","target":"debounce-fn","seed":1011,"tests":17,"failed":[],"crashed":false,"durationMs":3827}
+{"ts":"2026-12-22T20:26:41.234Z","event":"soak","message":"delay seed 1012: 9 tests, 1 failures","target":"delay","seed":1012,"tests":9,"failed":["test.js::resolution can be aborted with an AbortSignal"],"crashed":false,"durationMs":418}
+{"ts":"2026-12-22T20:26:50.173Z","event":"soak","message":"p-debounce seed 1012: 102 tests, 0 failures","target":"p-debounce","seed":1012,"tests":102,"failed":[],"crashed":false,"durationMs":8934}
+{"ts":"2026-12-22T20:26:53.616Z","event":"soak","message":"debounce-fn seed 1012: 17 tests, 0 failures","target":"debounce-fn","seed":1012,"tests":17,"failed":[],"crashed":false,"durationMs":3439}
+{"ts":"2026-12-22T20:26:54.007Z","event":"soak","message":"delay seed 1013: 9 tests, 0 failures","target":"delay","seed":1013,"tests":9,"failed":[],"crashed":false,"durationMs":382}
+{"ts":"2026-12-22T20:27:02.611Z","event":"soak","message":"p-debounce seed 1013: 102 tests, 1 failures","target":"p-debounce","seed":1013,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8598}
+{"ts":"2026-12-22T20:27:06.052Z","event":"soak","message":"debounce-fn seed 1013: 17 tests, 0 failures","target":"debounce-fn","seed":1013,"tests":17,"failed":[],"crashed":false,"durationMs":3436}
+{"ts":"2026-12-22T20:27:06.593Z","event":"soak","message":"delay seed 1014: 9 tests, 1 failures","target":"delay","seed":1014,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":530}
+{"ts":"2026-12-22T20:27:15.232Z","event":"soak","message":"p-debounce seed 1014: 102 tests, 1 failures","target":"p-debounce","seed":1014,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8634}
+{"ts":"2026-12-22T20:27:18.804Z","event":"soak","message":"debounce-fn seed 1014: 17 tests, 0 failures","target":"debounce-fn","seed":1014,"tests":17,"failed":[],"crashed":false,"durationMs":3566}
+{"ts":"2026-12-22T20:27:19.195Z","event":"soak","message":"delay seed 1015: 9 tests, 0 failures","target":"delay","seed":1015,"tests":9,"failed":[],"crashed":false,"durationMs":380}
+{"ts":"2026-12-22T20:27:28.288Z","event":"soak","message":"p-debounce seed 1015: 102 tests, 0 failures","target":"p-debounce","seed":1015,"tests":102,"failed":[],"crashed":false,"durationMs":9089}
+{"ts":"2026-12-22T20:27:31.857Z","event":"soak","message":"debounce-fn seed 1015: 17 tests, 0 failures","target":"debounce-fn","seed":1015,"tests":17,"failed":[],"crashed":false,"durationMs":3565}
+{"ts":"2026-12-22T20:27:32.201Z","event":"soak","message":"delay seed 1016: 9 tests, 0 failures","target":"delay","seed":1016,"tests":9,"failed":[],"crashed":false,"durationMs":334}
+{"ts":"2026-12-22T20:27:41.459Z","event":"soak","message":"p-debounce seed 1016: 102 tests, 0 failures","target":"p-debounce","seed":1016,"tests":102,"failed":[],"crashed":false,"durationMs":9253}
+{"ts":"2026-12-22T20:27:44.985Z","event":"soak","message":"debounce-fn seed 1016: 17 tests, 0 failures","target":"debounce-fn","seed":1016,"tests":17,"failed":[],"crashed":false,"durationMs":3521}
+{"ts":"2026-12-22T20:27:45.337Z","event":"soak","message":"delay seed 1017: 9 tests, 0 failures","target":"delay","seed":1017,"tests":9,"failed":[],"crashed":false,"durationMs":342}
+{"ts":"2026-12-22T20:27:54.323Z","event":"soak","message":"p-debounce seed 1017: 102 tests, 0 failures","target":"p-debounce","seed":1017,"tests":102,"failed":[],"crashed":false,"durationMs":8981}
+{"ts":"2026-12-22T20:27:57.967Z","event":"soak","message":"debounce-fn seed 1017: 17 tests, 0 failures","target":"debounce-fn","seed":1017,"tests":17,"failed":[],"crashed":false,"durationMs":3638}
+{"ts":"2026-12-22T20:27:58.282Z","event":"soak","message":"delay seed 1018: 9 tests, 0 failures","target":"delay","seed":1018,"tests":9,"failed":[],"crashed":false,"durationMs":305}
+{"ts":"2026-12-22T20:28:07.330Z","event":"soak","message":"p-debounce seed 1018: 102 tests, 0 failures","target":"p-debounce","seed":1018,"tests":102,"failed":[],"crashed":false,"durationMs":9042}
+{"ts":"2026-12-22T20:28:10.855Z","event":"soak","message":"debounce-fn seed 1018: 17 tests, 0 failures","target":"debounce-fn","seed":1018,"tests":17,"failed":[],"crashed":false,"durationMs":3520}
+{"ts":"2026-12-22T20:28:11.199Z","event":"soak","message":"delay seed 1019: 9 tests, 0 failures","target":"delay","seed":1019,"tests":9,"failed":[],"crashed":false,"durationMs":333}
+{"ts":"2026-12-22T20:28:15.758Z","event":"heartbeat","message":"cycle 102, 3055 soak runs"}
+{"ts":"2026-12-22T20:28:20.138Z","event":"soak","message":"p-debounce seed 1019: 102 tests, 0 failures","target":"p-debounce","seed":1019,"tests":102,"failed":[],"crashed":false,"durationMs":8933}
+{"ts":"2026-12-22T20:28:23.724Z","event":"soak","message":"debounce-fn seed 1019: 17 tests, 0 failures","target":"debounce-fn","seed":1019,"tests":17,"failed":[],"crashed":false,"durationMs":3577}
+{"ts":"2026-12-22T20:28:24.116Z","event":"soak","message":"delay seed 1020: 9 tests, 0 failures","target":"delay","seed":1020,"tests":9,"failed":[],"crashed":false,"durationMs":384}
+{"ts":"2026-12-22T20:28:33.087Z","event":"soak","message":"p-debounce seed 1020: 102 tests, 0 failures","target":"p-debounce","seed":1020,"tests":102,"failed":[],"crashed":false,"durationMs":8966}
+{"ts":"2026-12-22T20:28:36.694Z","event":"soak","message":"debounce-fn seed 1020: 17 tests, 0 failures","target":"debounce-fn","seed":1020,"tests":17,"failed":[],"crashed":false,"durationMs":3601}
+{"ts":"2026-12-22T20:28:38.206Z","event":"heartbeat","message":"cycle 103 starting"}
+{"ts":"2026-12-22T20:28:38.614Z","event":"soak","message":"delay seed 1021: 9 tests, 0 failures","target":"delay","seed":1021,"tests":9,"failed":[],"crashed":false,"durationMs":404}
+{"ts":"2026-12-22T20:28:47.720Z","event":"soak","message":"p-debounce seed 1021: 102 tests, 0 failures","target":"p-debounce","seed":1021,"tests":102,"failed":[],"crashed":false,"durationMs":9099}
+{"ts":"2026-12-22T20:28:51.278Z","event":"soak","message":"debounce-fn seed 1021: 17 tests, 0 failures","target":"debounce-fn","seed":1021,"tests":17,"failed":[],"crashed":false,"durationMs":3554}
+{"ts":"2026-12-22T20:28:51.612Z","event":"soak","message":"delay seed 1022: 9 tests, 0 failures","target":"delay","seed":1022,"tests":9,"failed":[],"crashed":false,"durationMs":323}
+{"ts":"2026-12-22T20:29:00.258Z","event":"soak","message":"p-debounce seed 1022: 102 tests, 1 failures","target":"p-debounce","seed":1022,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8641}
+{"ts":"2026-12-22T20:29:04.097Z","event":"soak","message":"debounce-fn seed 1022: 17 tests, 0 failures","target":"debounce-fn","seed":1022,"tests":17,"failed":[],"crashed":false,"durationMs":3833}
+{"ts":"2026-12-22T20:29:04.513Z","event":"soak","message":"delay seed 1023: 9 tests, 0 failures","target":"delay","seed":1023,"tests":9,"failed":[],"crashed":false,"durationMs":405}
+{"ts":"2026-12-22T20:29:13.404Z","event":"soak","message":"p-debounce seed 1023: 102 tests, 0 failures","target":"p-debounce","seed":1023,"tests":102,"failed":[],"crashed":false,"durationMs":8885}
+{"ts":"2026-12-22T20:29:16.991Z","event":"soak","message":"debounce-fn seed 1023: 17 tests, 0 failures","target":"debounce-fn","seed":1023,"tests":17,"failed":[],"crashed":false,"durationMs":3580}
+{"ts":"2026-12-22T20:29:17.353Z","event":"soak","message":"delay seed 1024: 9 tests, 0 failures","target":"delay","seed":1024,"tests":9,"failed":[],"crashed":false,"durationMs":353}
+{"ts":"2026-12-22T20:29:26.154Z","event":"soak","message":"p-debounce seed 1024: 102 tests, 0 failures","target":"p-debounce","seed":1024,"tests":102,"failed":[],"crashed":false,"durationMs":8795}
+{"ts":"2026-12-22T20:29:29.700Z","event":"soak","message":"debounce-fn seed 1024: 17 tests, 1 failures","target":"debounce-fn","seed":1024,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3541}
+{"ts":"2026-12-22T20:29:30.167Z","event":"soak","message":"delay seed 1025: 9 tests, 1 failures","target":"delay","seed":1025,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":457}
+{"ts":"2026-12-22T20:29:38.745Z","event":"soak","message":"p-debounce seed 1025: 102 tests, 1 failures","target":"p-debounce","seed":1025,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8572}
+{"ts":"2026-12-22T20:29:42.360Z","event":"soak","message":"debounce-fn seed 1025: 17 tests, 0 failures","target":"debounce-fn","seed":1025,"tests":17,"failed":[],"crashed":false,"durationMs":3604}
+{"ts":"2026-12-22T20:29:42.747Z","event":"soak","message":"delay seed 1026: 9 tests, 0 failures","target":"delay","seed":1026,"tests":9,"failed":[],"crashed":false,"durationMs":377}
+{"ts":"2026-12-22T20:29:51.052Z","event":"soak","message":"p-debounce seed 1026: 102 tests, 1 failures","target":"p-debounce","seed":1026,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8300}
+{"ts":"2026-12-22T20:29:54.649Z","event":"soak","message":"debounce-fn seed 1026: 17 tests, 0 failures","target":"debounce-fn","seed":1026,"tests":17,"failed":[],"crashed":false,"durationMs":3591}
+{"ts":"2026-12-22T20:29:54.978Z","event":"soak","message":"delay seed 1027: 9 tests, 0 failures","target":"delay","seed":1027,"tests":9,"failed":[],"crashed":false,"durationMs":319}
+{"ts":"2026-12-22T20:30:03.509Z","event":"soak","message":"p-debounce seed 1027: 102 tests, 1 failures","target":"p-debounce","seed":1027,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8524}
+{"ts":"2026-12-22T20:30:07.019Z","event":"soak","message":"debounce-fn seed 1027: 17 tests, 0 failures","target":"debounce-fn","seed":1027,"tests":17,"failed":[],"crashed":false,"durationMs":3507}
+{"ts":"2026-12-22T20:30:07.413Z","event":"soak","message":"delay seed 1028: 9 tests, 0 failures","target":"delay","seed":1028,"tests":9,"failed":[],"crashed":false,"durationMs":384}
+{"ts":"2026-12-22T20:30:16.554Z","event":"soak","message":"p-debounce seed 1028: 102 tests, 0 failures","target":"p-debounce","seed":1028,"tests":102,"failed":[],"crashed":false,"durationMs":9134}
+{"ts":"2026-12-22T20:30:20.099Z","event":"soak","message":"debounce-fn seed 1028: 17 tests, 1 failures","target":"debounce-fn","seed":1028,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3538}
+{"ts":"2026-12-22T20:30:20.464Z","event":"soak","message":"delay seed 1029: 9 tests, 0 failures","target":"delay","seed":1029,"tests":9,"failed":[],"crashed":false,"durationMs":357}
+{"ts":"2026-12-22T20:30:29.478Z","event":"soak","message":"p-debounce seed 1029: 102 tests, 0 failures","target":"p-debounce","seed":1029,"tests":102,"failed":[],"crashed":false,"durationMs":9009}
+{"ts":"2026-12-22T20:30:33.216Z","event":"soak","message":"debounce-fn seed 1029: 17 tests, 0 failures","target":"debounce-fn","seed":1029,"tests":17,"failed":[],"crashed":false,"durationMs":3732}
+{"ts":"2026-12-22T20:30:33.563Z","event":"soak","message":"delay seed 1030: 9 tests, 0 failures","target":"delay","seed":1030,"tests":9,"failed":[],"crashed":false,"durationMs":336}
+{"ts":"2026-12-22T20:30:42.443Z","event":"soak","message":"p-debounce seed 1030: 102 tests, 0 failures","target":"p-debounce","seed":1030,"tests":102,"failed":[],"crashed":false,"durationMs":8875}
+{"ts":"2026-12-22T20:30:46.279Z","event":"soak","message":"debounce-fn seed 1030: 17 tests, 1 failures","target":"debounce-fn","seed":1030,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3830}
+{"ts":"2026-12-22T20:30:47.348Z","event":"heartbeat","message":"cycle 104 starting"}
+{"ts":"2026-12-22T20:30:47.719Z","event":"soak","message":"delay seed 1031: 9 tests, 0 failures","target":"delay","seed":1031,"tests":9,"failed":[],"crashed":false,"durationMs":364}
+{"ts":"2026-12-22T20:30:56.238Z","event":"soak","message":"p-debounce seed 1031: 102 tests, 1 failures","target":"p-debounce","seed":1031,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8514}
+{"ts":"2026-12-22T20:30:59.701Z","event":"soak","message":"debounce-fn seed 1031: 17 tests, 1 failures","target":"debounce-fn","seed":1031,"tests":17,"failed":["test.js::calling the debounced function from inside the input function"],"crashed":false,"durationMs":3457}
+{"ts":"2026-12-22T20:31:00.090Z","event":"soak","message":"delay seed 1032: 9 tests, 1 failures","target":"delay","seed":1032,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":378}
+{"ts":"2026-12-22T20:31:08.961Z","event":"soak","message":"p-debounce seed 1032: 102 tests, 0 failures","target":"p-debounce","seed":1032,"tests":102,"failed":[],"crashed":false,"durationMs":8865}
+{"ts":"2026-12-22T20:31:12.472Z","event":"soak","message":"debounce-fn seed 1032: 17 tests, 0 failures","target":"debounce-fn","seed":1032,"tests":17,"failed":[],"crashed":false,"durationMs":3506}
+{"ts":"2026-12-22T20:31:12.872Z","event":"soak","message":"delay seed 1033: 9 tests, 1 failures","target":"delay","seed":1033,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":389}
+{"ts":"2026-12-22T20:31:21.515Z","event":"soak","message":"p-debounce seed 1033: 102 tests, 1 failures","target":"p-debounce","seed":1033,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8638}
+{"ts":"2026-12-22T20:31:25.064Z","event":"soak","message":"debounce-fn seed 1033: 17 tests, 0 failures","target":"debounce-fn","seed":1033,"tests":17,"failed":[],"crashed":false,"durationMs":3543}
+{"ts":"2026-12-22T20:31:25.381Z","event":"soak","message":"delay seed 1034: 9 tests, 0 failures","target":"delay","seed":1034,"tests":9,"failed":[],"crashed":false,"durationMs":305}
+{"ts":"2026-12-22T20:31:33.983Z","event":"soak","message":"p-debounce seed 1034: 102 tests, 1 failures","target":"p-debounce","seed":1034,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8597}
+{"ts":"2026-12-22T20:31:37.600Z","event":"soak","message":"debounce-fn seed 1034: 17 tests, 0 failures","target":"debounce-fn","seed":1034,"tests":17,"failed":[],"crashed":false,"durationMs":3611}
+{"ts":"2026-12-22T20:31:37.949Z","event":"soak","message":"delay seed 1035: 9 tests, 0 failures","target":"delay","seed":1035,"tests":9,"failed":[],"crashed":false,"durationMs":337}
+{"ts":"2026-12-22T20:31:47.076Z","event":"soak","message":"p-debounce seed 1035: 102 tests, 0 failures","target":"p-debounce","seed":1035,"tests":102,"failed":[],"crashed":false,"durationMs":9121}
+{"ts":"2026-12-22T20:31:50.726Z","event":"soak","message":"debounce-fn seed 1035: 17 tests, 1 failures","target":"debounce-fn","seed":1035,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3645}
+{"ts":"2026-12-22T20:31:51.109Z","event":"soak","message":"delay seed 1036: 9 tests, 1 failures","target":"delay","seed":1036,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":374}
+{"ts":"2026-12-22T20:31:59.940Z","event":"soak","message":"p-debounce seed 1036: 102 tests, 0 failures","target":"p-debounce","seed":1036,"tests":102,"failed":[],"crashed":false,"durationMs":8825}
+{"ts":"2026-12-22T20:32:03.507Z","event":"soak","message":"debounce-fn seed 1036: 17 tests, 0 failures","target":"debounce-fn","seed":1036,"tests":17,"failed":[],"crashed":false,"durationMs":3560}
+{"ts":"2026-12-22T20:32:03.837Z","event":"soak","message":"delay seed 1037: 9 tests, 0 failures","target":"delay","seed":1037,"tests":9,"failed":[],"crashed":false,"durationMs":320}
+{"ts":"2026-12-22T20:32:12.667Z","event":"soak","message":"p-debounce seed 1037: 102 tests, 0 failures","target":"p-debounce","seed":1037,"tests":102,"failed":[],"crashed":false,"durationMs":8824}
+{"ts":"2026-12-22T20:32:15.763Z","event":"heartbeat","message":"cycle 104, 3110 soak runs"}
+{"ts":"2026-12-22T20:32:16.143Z","event":"soak","message":"debounce-fn seed 1037: 17 tests, 1 failures","target":"debounce-fn","seed":1037,"tests":17,"failed":["test.js::calling the debounced function from inside the input function"],"crashed":false,"durationMs":3470}
+{"ts":"2026-12-22T20:32:16.625Z","event":"soak","message":"delay seed 1038: 9 tests, 1 failures","target":"delay","seed":1038,"tests":9,"failed":["test.js::delay defaults to 0 ms"],"crashed":false,"durationMs":470}
+{"ts":"2026-12-22T20:32:26.127Z","event":"soak","message":"p-debounce seed 1038: 102 tests, 0 failures","target":"p-debounce","seed":1038,"tests":102,"failed":[],"crashed":false,"durationMs":9496}
+{"ts":"2026-12-22T20:32:29.751Z","event":"soak","message":"debounce-fn seed 1038: 17 tests, 0 failures","target":"debounce-fn","seed":1038,"tests":17,"failed":[],"crashed":false,"durationMs":3620}
+{"ts":"2026-12-22T20:32:30.196Z","event":"soak","message":"delay seed 1039: 9 tests, 2 failures","target":"delay","seed":1039,"tests":9,"failed":["test.js::returns a resolved promise","test.js::resolution can be aborted with an AbortSignal"],"crashed":false,"durationMs":435}
+{"ts":"2026-12-22T20:32:39.252Z","event":"soak","message":"p-debounce seed 1039: 102 tests, 0 failures","target":"p-debounce","seed":1039,"tests":102,"failed":[],"crashed":false,"durationMs":9050}
+{"ts":"2026-12-22T20:32:43.038Z","event":"soak","message":"debounce-fn seed 1039: 17 tests, 1 failures","target":"debounce-fn","seed":1039,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3780}
+{"ts":"2026-12-22T20:32:43.450Z","event":"soak","message":"delay seed 1040: 9 tests, 1 failures","target":"delay","seed":1040,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":401}
+{"ts":"2026-12-22T20:32:52.442Z","event":"soak","message":"p-debounce seed 1040: 102 tests, 0 failures","target":"p-debounce","seed":1040,"tests":102,"failed":[],"crashed":false,"durationMs":8987}
+{"ts":"2026-12-22T20:32:56.078Z","event":"soak","message":"debounce-fn seed 1040: 17 tests, 0 failures","target":"debounce-fn","seed":1040,"tests":17,"failed":[],"crashed":false,"durationMs":3630}
+{"ts":"2026-12-22T20:32:58.542Z","event":"heartbeat","message":"cycle 105 starting"}
+{"ts":"2026-12-22T20:32:58.876Z","event":"soak","message":"delay seed 1041: 9 tests, 0 failures","target":"delay","seed":1041,"tests":9,"failed":[],"crashed":false,"durationMs":328}
+{"ts":"2026-12-22T20:33:07.767Z","event":"soak","message":"p-debounce seed 1041: 102 tests, 0 failures","target":"p-debounce","seed":1041,"tests":102,"failed":[],"crashed":false,"durationMs":8885}
+{"ts":"2026-12-22T20:33:11.315Z","event":"soak","message":"debounce-fn seed 1041: 17 tests, 0 failures","target":"debounce-fn","seed":1041,"tests":17,"failed":[],"crashed":false,"durationMs":3542}
+{"ts":"2026-12-22T20:33:11.653Z","event":"soak","message":"delay seed 1042: 9 tests, 0 failures","target":"delay","seed":1042,"tests":9,"failed":[],"crashed":false,"durationMs":329}
+{"ts":"2026-12-22T20:33:21.069Z","event":"soak","message":"p-debounce seed 1042: 102 tests, 0 failures","target":"p-debounce","seed":1042,"tests":102,"failed":[],"crashed":false,"durationMs":9411}
+{"ts":"2026-12-22T20:33:24.699Z","event":"soak","message":"debounce-fn seed 1042: 17 tests, 0 failures","target":"debounce-fn","seed":1042,"tests":17,"failed":[],"crashed":false,"durationMs":3625}
+{"ts":"2026-12-22T20:33:25.137Z","event":"soak","message":"delay seed 1043: 9 tests, 0 failures","target":"delay","seed":1043,"tests":9,"failed":[],"crashed":false,"durationMs":428}
+{"ts":"2026-12-22T20:33:34.063Z","event":"soak","message":"p-debounce seed 1043: 102 tests, 0 failures","target":"p-debounce","seed":1043,"tests":102,"failed":[],"crashed":false,"durationMs":8920}
+{"ts":"2026-12-22T20:33:37.763Z","event":"soak","message":"debounce-fn seed 1043: 17 tests, 1 failures","target":"debounce-fn","seed":1043,"tests":17,"failed":["test.js::`wait` and `maxWait` are the same"],"crashed":false,"durationMs":3694}
+{"ts":"2026-12-22T20:33:38.138Z","event":"soak","message":"delay seed 1044: 9 tests, 0 failures","target":"delay","seed":1044,"tests":9,"failed":[],"crashed":false,"durationMs":364}
+{"ts":"2026-12-22T20:33:47.011Z","event":"soak","message":"p-debounce seed 1044: 102 tests, 1 failures","target":"p-debounce","seed":1044,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8867}
+{"ts":"2026-12-22T20:33:50.612Z","event":"soak","message":"debounce-fn seed 1044: 17 tests, 0 failures","target":"debounce-fn","seed":1044,"tests":17,"failed":[],"crashed":false,"durationMs":3596}
+{"ts":"2026-12-22T20:33:51.059Z","event":"soak","message":"delay seed 1045: 9 tests, 1 failures","target":"delay","seed":1045,"tests":9,"failed":["test.js::returns a promise that is resolved in a random range of time"],"crashed":false,"durationMs":436}
+{"ts":"2026-12-22T20:33:59.904Z","event":"soak","message":"p-debounce seed 1045: 102 tests, 1 failures","target":"p-debounce","seed":1045,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8840}
+{"ts":"2026-12-22T20:34:03.517Z","event":"soak","message":"debounce-fn seed 1045: 17 tests, 0 failures","target":"debounce-fn","seed":1045,"tests":17,"failed":[],"crashed":false,"durationMs":3607}
+{"ts":"2026-12-22T20:34:03.885Z","event":"soak","message":"delay seed 1046: 9 tests, 0 failures","target":"delay","seed":1046,"tests":9,"failed":[],"crashed":false,"durationMs":359}
+{"ts":"2026-12-22T20:34:12.782Z","event":"soak","message":"p-debounce seed 1046: 102 tests, 1 failures","target":"p-debounce","seed":1046,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8891}
+{"ts":"2026-12-22T20:34:16.353Z","event":"soak","message":"debounce-fn seed 1046: 17 tests, 0 failures","target":"debounce-fn","seed":1046,"tests":17,"failed":[],"crashed":false,"durationMs":3566}
+{"ts":"2026-12-22T20:34:16.726Z","event":"soak","message":"delay seed 1047: 9 tests, 0 failures","target":"delay","seed":1047,"tests":9,"failed":[],"crashed":false,"durationMs":365}
+{"ts":"2026-12-22T20:34:25.397Z","event":"soak","message":"p-debounce seed 1047: 102 tests, 1 failures","target":"p-debounce","seed":1047,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8666}
+{"ts":"2026-12-22T20:34:28.846Z","event":"soak","message":"debounce-fn seed 1047: 17 tests, 0 failures","target":"debounce-fn","seed":1047,"tests":17,"failed":[],"crashed":false,"durationMs":3442}
+{"ts":"2026-12-22T20:34:29.258Z","event":"soak","message":"delay seed 1048: 9 tests, 1 failures","target":"delay","seed":1048,"tests":9,"failed":["test.js::returns a resolved promise"],"crashed":false,"durationMs":403}
+{"ts":"2026-12-22T20:34:38.535Z","event":"soak","message":"p-debounce seed 1048: 102 tests, 0 failures","target":"p-debounce","seed":1048,"tests":102,"failed":[],"crashed":false,"durationMs":9271}
+{"ts":"2026-12-22T20:34:42.035Z","event":"soak","message":"debounce-fn seed 1048: 17 tests, 0 failures","target":"debounce-fn","seed":1048,"tests":17,"failed":[],"crashed":false,"durationMs":3495}
+{"ts":"2026-12-22T20:34:42.408Z","event":"soak","message":"delay seed 1049: 9 tests, 0 failures","target":"delay","seed":1049,"tests":9,"failed":[],"crashed":false,"durationMs":364}
+{"ts":"2026-12-22T20:34:51.205Z","event":"soak","message":"p-debounce seed 1049: 102 tests, 0 failures","target":"p-debounce","seed":1049,"tests":102,"failed":[],"crashed":false,"durationMs":8791}
+{"ts":"2026-12-22T20:34:54.662Z","event":"soak","message":"debounce-fn seed 1049: 17 tests, 0 failures","target":"debounce-fn","seed":1049,"tests":17,"failed":[],"crashed":false,"durationMs":3452}
+{"ts":"2026-12-22T20:34:55.029Z","event":"soak","message":"delay seed 1050: 9 tests, 0 failures","target":"delay","seed":1050,"tests":9,"failed":[],"crashed":false,"durationMs":357}
+{"ts":"2026-12-22T20:35:04.147Z","event":"soak","message":"p-debounce seed 1050: 102 tests, 0 failures","target":"p-debounce","seed":1050,"tests":102,"failed":[],"crashed":false,"durationMs":9113}
+{"ts":"2026-12-22T20:35:07.718Z","event":"soak","message":"debounce-fn seed 1050: 17 tests, 0 failures","target":"debounce-fn","seed":1050,"tests":17,"failed":[],"crashed":false,"durationMs":3566}
+{"ts":"2026-12-22T20:35:09.125Z","event":"heartbeat","message":"cycle 106 starting"}
+{"ts":"2026-12-22T20:35:09.466Z","event":"soak","message":"delay seed 1051: 9 tests, 0 failures","target":"delay","seed":1051,"tests":9,"failed":[],"crashed":false,"durationMs":335}
+{"ts":"2026-12-22T20:35:18.566Z","event":"soak","message":"p-debounce seed 1051: 102 tests, 0 failures","target":"p-debounce","seed":1051,"tests":102,"failed":[],"crashed":false,"durationMs":9094}
+{"ts":"2026-12-22T20:35:22.134Z","event":"soak","message":"debounce-fn seed 1051: 17 tests, 1 failures","target":"debounce-fn","seed":1051,"tests":17,"failed":["test.js::`maxWait` uses the latest arguments and `this`"],"crashed":false,"durationMs":3559}
+{"ts":"2026-12-22T20:35:22.486Z","event":"soak","message":"delay seed 1052: 9 tests, 0 failures","target":"delay","seed":1052,"tests":9,"failed":[],"crashed":false,"durationMs":340}
+{"ts":"2026-12-22T20:35:31.438Z","event":"soak","message":"p-debounce seed 1052: 102 tests, 0 failures","target":"p-debounce","seed":1052,"tests":102,"failed":[],"crashed":false,"durationMs":8947}
+{"ts":"2026-12-22T20:35:34.995Z","event":"soak","message":"debounce-fn seed 1052: 17 tests, 0 failures","target":"debounce-fn","seed":1052,"tests":17,"failed":[],"crashed":false,"durationMs":3552}
+{"ts":"2026-12-22T20:35:35.454Z","event":"soak","message":"delay seed 1053: 9 tests, 0 failures","target":"delay","seed":1053,"tests":9,"failed":[],"crashed":false,"durationMs":449}
+{"ts":"2026-12-22T20:35:44.796Z","event":"soak","message":"p-debounce seed 1053: 102 tests, 0 failures","target":"p-debounce","seed":1053,"tests":102,"failed":[],"crashed":false,"durationMs":9336}
+{"ts":"2026-12-22T20:35:48.346Z","event":"soak","message":"debounce-fn seed 1053: 17 tests, 0 failures","target":"debounce-fn","seed":1053,"tests":17,"failed":[],"crashed":false,"durationMs":3543}
+{"ts":"2026-12-22T20:35:48.681Z","event":"soak","message":"delay seed 1054: 9 tests, 0 failures","target":"delay","seed":1054,"tests":9,"failed":[],"crashed":false,"durationMs":327}
+{"ts":"2026-12-22T20:35:57.622Z","event":"soak","message":"p-debounce seed 1054: 102 tests, 1 failures","target":"p-debounce","seed":1054,"tests":102,"failed":["test.js::multiple calls"],"crashed":false,"durationMs":8935}
+{"ts":"2026-12-22T20:36:01.161Z","event":"soak","message":"debounce-fn seed 1054: 17 tests, 0 failures","target":"debounce-fn","seed":1054,"tests":17,"failed":[],"crashed":false,"durationMs":3534}
+{"ts":"2026-12-22T20:36:01.587Z","event":"soak","message":"delay seed 1055: 9 tests, 1 failures","target":"delay","seed":1055,"tests":9,"failed":["test.js::returns a promise that is resolved in a random range of time"],"crashed":false,"durationMs":417}
+{"ts":"2026-12-22T20:36:10.677Z","event":"soak","message":"p-debounce seed 1055: 102 tests, 0 failures","target":"p-debounce","seed":1055,"tests":102,"failed":[],"crashed":false,"durationMs":9085}
+{"ts":"2026-12-22T20:36:14.274Z","event":"soak","message":"debounce-fn seed 1055: 17 tests, 0 failures","target":"debounce-fn","seed":1055,"tests":17,"failed":[],"crashed":false,"durationMs":3591}
+{"ts":"2026-12-22T20:36:14.683Z","event":"soak","message":"delay seed 1056: 9 tests, 0 failures","target":"delay","seed":1056,"tests":9,"failed":[],"crashed":false,"durationMs":399}
+{"ts":"2026-12-22T20:36:15.768Z","event":"heartbeat","message":"cycle 106, 3166 soak runs"}
+{"ts":"2026-12-23T03:44:01.471Z","event":"heartbeat","message":"cycle 106, 3166 soak runs"}
+{"ts":"2026-12-23T03:44:01.665Z","event":"soak","message":"p-debounce seed 1056: 0 tests, 0 failures, crashed","target":"p-debounce","seed":1056,"tests":0,"failed":[],"crashed":true,"durationMs":25666651}
+{"ts":"2026-12-23T03:44:02.062Z","event":"sonar_error","message":"delay: fetch failed"}
+{"ts":"2026-12-23T03:44:02.086Z","event":"sonar_error","message":"p-debounce: fetch failed"}
+{"ts":"2026-12-23T03:44:02.096Z","event":"sonar_error","message":"debounce-fn: fetch failed"}
+{"ts":"2026-12-23T03:44:02.209Z","event":"shift_end","message":"3167 soak runs, 6 shipped"}
