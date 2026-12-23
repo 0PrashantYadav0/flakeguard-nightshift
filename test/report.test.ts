@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -149,6 +150,15 @@ test('escapes content and makes no external requests', () => {
   assert.ok(!markdown.includes('<script'));
   assert.doesNotMatch(html, /<link|<img|@import|url\(|src=/);
   assert.ok(html.includes('prefers-color-scheme:dark'));
+});
+
+test('the content security policy allows the one-line stylesheet by its hash', () => {
+  const { html } = buildReport(busy, context);
+  const style = /<style>(.*?)<\/style>/s.exec(html)?.[1];
+  assert.ok(style);
+  assert.ok(!style.includes('\n'));
+  assert.ok(html.includes(`style-src 'sha256-${createHash('sha256').update(style).digest('base64')}'`));
+  assert.ok(!html.includes('unsafe-inline'));
 });
 
 test('states zero shipped plainly and never prints an invented cost', () => {

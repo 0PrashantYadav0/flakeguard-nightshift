@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AttemptRecord, GateResult, ShiftState, TaskRecord } from './contracts.ts';
@@ -426,7 +427,10 @@ a{color:var(--dawn)}
 .stamp{color:var(--bad);font-weight:700;letter-spacing:.1em;border-top:1px solid var(--ink);padding-top:.6rem}
 .needs li{padding:.6rem 0 .6rem 1rem;border-left:3px solid var(--warn);margin-bottom:.5rem}
 footer{color:var(--soft);font-size:.85rem;padding-top:3rem;padding-bottom:3rem}
-`;
+`.trim().replaceAll(/\s+/g, ' ');
+
+// The policy allows this one stylesheet by hash, so it must be emitted exactly as hashed.
+const STYLE_HASH = createHash('sha256').update(STYLE).digest('base64');
 
 function htmlReport(state: ShiftState, d: Digest, context: ReportContext): string {
   const meta = `${esc(state.targets.join(', '))} · ${state.mode} mode · ${clock(state.startedAt)}`;
@@ -457,7 +461,7 @@ function htmlReport(state: ShiftState, d: Digest, context: ReportContext): strin
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`,
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-${STYLE_HASH}'">`,
     el('title', 'FlakeGuard morning report'),
     el('style', STYLE),
     '</head><body>',
