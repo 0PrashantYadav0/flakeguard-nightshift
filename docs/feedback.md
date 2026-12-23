@@ -34,4 +34,13 @@ Notes from building and running FlakeGuard, 22 December 2026. Versions: Tirion 0
 
 ## SonarQube
 
-<!-- SONAR -->
+**What worked**
+
+- The quality gate on a pull request is a clear yes or no, which is what an unattended crew needs. All six fixes of the first shift had to pass it before a draft opened.
+- It found seven issues in our own code on the first scan. Tirion fixed them from the rule names and line numbers alone.
+- Projects, analyses and gate results are all reachable through the web API, so the whole flow runs without the browser.
+
+**What got in the way**
+
+- One poll of `api/ce/task` answered HTTP 502 in the middle of a shift. We fail closed, so a good fix was turned down and had to be made again. Retrying a gateway error on that call is now on our list. A note in the docs that callers should do so would help.
+- Two scanners started at the same time on one machine left a broken JRE in `~/.sonar/cache`, and later scans failed until it was removed. A lock around that download would prevent it.

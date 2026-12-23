@@ -166,13 +166,14 @@ What it taught us, all fixed since:
 
 ## How it was built
 
-Tirion is the main tool. It wrote the code, the tests and these docs in headless `tirion --prompt` sessions, running Claude Sonnet 5.6, and it writes every fix during a shift.
+Tirion is the main tool. It wrote the code, the tests and most of these docs in headless `tirion --prompt` sessions, running Claude Sonnet 5.6, and it writes every fix during a shift.
 
 Other tools used:
 
-- **Claude Code** planned the work, wrote the prompts, reviewed, ran the tests, merged, and made a few small edits itself: contract fields, a macOS process-group fix, and the replay wiring.
+- **Claude Code** planned the work, wrote the prompts, reviewed, ran the tests, merged, and made a few small edits itself: contract fields, a macOS process-group fix, the replay wiring, and the results and feedback notes. It also put the demo video together.
 - **Omega** runs the four agents. They ran free OpenRouter models first, with a small Claude model through Claude Code as backup.
 - **SonarQube Cloud** is the gate, for this repo and for every fix.
+- **ElevenLabs** speaks the narration of the demo video, and **HyperFrames** renders it.
 
 ## Limits
 
