@@ -131,6 +131,36 @@ test('waits may be rewritten but not added, counted per file', () => {
   assert.equal(check([{ removed }, { path: SPEC, added: ['await delay(1);'] }]).status, 'fail');
 });
 
+test('naming a timer in a comment or spying on the faked one is not a wait', () => {
+  const added = [
+    '// Replaces the global timers with a fake clock and records every `setTimeout` call.',
+    "t.mock.timers.enable({apis: ['setTimeout']});",
+    "return t.mock.method(globalThis, 'setTimeout').mock;",
+    'assert.strictEqual(setTimeoutMock.calls[0].arguments[1], 50);',
+  ];
+  const result = check([{ path: SPEC, removed: ['await delay(50);'], added: [...added, 'const promise = delay(50);'] }]);
+  assert.equal(result.status, 'pass', result.detail);
+});
+
+test('a real wait next to a fake clock or behind a comment is still refused', () => {
+  const refused = [
+    'setTimeout(done, 50);',
+    'await delay(10);',
+    'const pause = setTimeout;',
+    '/* `setTimeout` */ setTimeout(done, 50);',
+    '/* */ await delay(10);',
+    '// */ globalThis[`setTimeout`](done, 50);',
+    '// `, globalThis[`setTimeout`](done, 50);',
+    '// \u2028globalThis[`setTimeout`](done, 50);',
+    '// `setTimeout` then setTimeout(done, 50)',
+    '* `setTimeout`',
+  ];
+  for (const line of refused) {
+    const result = check([{ path: SPEC, added: ['t.mock.timers.enable();', line] }]);
+    assert.equal(result.detail, 'test/bus.test.ts:11: banned timer or sleep', line);
+  }
+});
+
 test('a loosened tolerance fails, on one line or inside a multi-line assertion', () => {
   const cases: Change[] = [
     {

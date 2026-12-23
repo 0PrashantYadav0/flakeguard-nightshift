@@ -42,5 +42,5 @@ Notes from building and running FlakeGuard, 22 December 2026. Versions: Tirion 0
 
 **What got in the way**
 
-- One poll of `api/ce/task` answered HTTP 502 in the middle of a shift. We fail closed, so a good fix was turned down and had to be made again. Retrying a gateway error on that call is now on our list. A note in the docs that callers should do so would help.
+- One poll of `api/ce/task` answered HTTP 502 in the middle of a shift. We fail closed, so a good fix was turned down and had to be made again. We now retry gateway errors. A note in the docs that callers should do so would help.
 - Two scanners started at the same time on one machine left a broken JRE in `~/.sonar/cache`, and later scans failed until it was removed. A lock around that download would prevent it.

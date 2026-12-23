@@ -24,7 +24,7 @@ interface Digest {
   headline: string;
   shipped: TaskRecord[];
   refused: Attempt[];
-  /** The two halves of `refused`: stopped by guard or audit, and merely not good enough. */
+  /** The two halves of `refused`: called cheating by the auditor, and merely not good enough. */
   cheated: Attempt[];
   unproven: Attempt[];
   attempts: Attempt[];
@@ -77,9 +77,9 @@ function tokenText(attempts: Attempt[]): string {
 
 const failedGates = (record: AttemptRecord): GateResult[] => record.gates.filter((gate) => gate.status === 'fail');
 
-// A gate that could not run fails closed, which proves nothing against the fix.
+// The guard matches patterns and cannot know intent. An auditor that could not run fails closed, which proves nothing.
 const caughtCheating = ({ record }: Attempt): boolean =>
-  failedGates(record).some((g) => (g.name === 'guard' || g.name === 'audit') && !g.detail.startsWith('fail closed:'));
+  failedGates(record).some((g) => g.name === 'audit' && !g.detail.startsWith('fail closed:'));
 
 const trapLabel = (record: AttemptRecord): string | null => (record.patch?.summary.startsWith(TRAP) ? TRAP : null);
 
@@ -183,7 +183,6 @@ function telemetry(state: ShiftState, d: Digest, context: ReportContext): [strin
   const models: [string, string][] = context.models?.length ? [['Agent models', context.models.join(', ')]] : [];
   const off: [string, string][] = state.asleepMs > 0 ? [['Machine off', `${span(state.asleepMs)}, not counted`]] : [];
   return [
-    ...models,
     ['On shift', duration(state)],
     ...off,
     ['Soak runs', num(state.soakRuns)],
@@ -195,6 +194,7 @@ function telemetry(state: ShiftState, d: Digest, context: ReportContext): [strin
     ['Crashes recovered', num(state.recoveries.length)],
     ['Tirion tokens', d.tokens],
     ['Tirion cost', d.cost],
+    ...models,
   ];
 }
 
@@ -229,7 +229,7 @@ function shippedLine(d: Digest): string {
 function refusedLine(d: Digest): string {
   if (d.attempts.length === 0) return 'No fix was attempted, so nobody had a chance to cheat.';
   if (d.refused.length === 0) return 'The gates refused nothing, which I am choosing to read as good behaviour.';
-  const cheated = d.cheated.length > 0 ? [`Guard or audit caught ${plural(d.cheated.length, 'attempt')} cheating.`] : [];
+  const cheated = d.cheated.length > 0 ? [`The auditor caught ${plural(d.cheated.length, 'attempt')} cheating.`] : [];
   const unproven = d.unproven.length > 0 ? [`${plural(d.unproven.length, 'attempt')} did not hold up, which is not cheating.`] : [];
   return [...cheated, ...unproven].join(' ');
 }

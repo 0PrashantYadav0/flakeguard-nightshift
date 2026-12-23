@@ -13,6 +13,9 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const SCAN_TIMEOUT_MS = 10 * 60_000;
 const ANALYSIS_TIMEOUT_MS = 5 * 60_000;
 const POLL_MS = 3000;
+const RETRIES = 3;
+const RETRY_MS = 1000;
+const TRANSIENT = new Set([502, 503, 504]);
 const TEST_FILE = /(?:^|\/)(?:test|tests|__tests__|__mocks__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)test\.[cm]?[jt]sx?$/;
 
 const Issue = z.object({
@@ -52,13 +55,26 @@ class HttpError extends Error {
 
 type Api = <S extends z.ZodType>(path: string, params: Record<string, string>, schema: S) => Promise<z.output<S>>;
 
-function client(token: string | undefined, fetchFn: typeof fetch): Api {
+function client(token: string | undefined, fetchFn: typeof fetch, sleep: (ms: number) => Promise<unknown> = delay): Api {
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  // Every request is a GET, so repeating one is safe.
+  const get = async (url: string, path: string): Promise<unknown> => {
+    for (let retry = 0; ; retry++) {
+      try {
+        const response = await fetchFn(url, { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        if (!response.ok) throw new HttpError(response.status, path);
+        return await response.json();
+      } catch (error) {
+        // A body that is not JSON arrived whole, so it is not a network error.
+        const transient = error instanceof HttpError ? TRANSIENT.has(error.status) : !(error instanceof SyntaxError);
+        if (!transient || retry === RETRIES) throw error;
+        await sleep(RETRY_MS * (retry + 1));
+      }
+    }
+  };
   return async (path, params, schema) => {
     const url = `${HOST}/${path}?${new URLSearchParams(params).toString()}`;
-    const response = await fetchFn(url, { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-    if (!response.ok) throw new HttpError(response.status, path);
-    return schema.parse(await response.json());
+    return schema.parse(await get(url, path));
   };
 }
 
@@ -231,7 +247,7 @@ export async function scanBase(opts: {
     const taskId = await scan({ ...opts, root: target.path }, {});
     // The target is a checkout of its own; leave no scanner scratch in it.
     rmSync(join(target.path, '.scannerwork'), { recursive: true, force: true });
-    await waitForAnalysis(client(token, opts.fetch ?? fetch), taskId, sleep);
+    await waitForAnalysis(client(token, opts.fetch ?? fetch, sleep), taskId, sleep);
   } catch (error) {
     const message = (error as Error).message;
     throw new Error(`base analysis of ${target.name} failed: ${redact(token ? message.replaceAll(token, '[redacted]') : message)}`);
@@ -244,7 +260,7 @@ export async function runGate(opts: GateOptions): Promise<GateResult> {
   if (!target.sonar) return { name: 'sonar', status: 'skipped', detail: 'target has no Sonar project' };
   const { organization, projectKey } = target.sonar;
   try {
-    const api = client(token, opts.fetch ?? fetch);
+    const api = client(token, opts.fetch ?? fetch, sleep);
     const taskId = await scan(
       { ...opts, token },
       { 'pullrequest.key': changeKey, 'pullrequest.branch': opts.branch, 'pullrequest.base': target.baseBranch },

@@ -129,6 +129,32 @@ test('fails closed on scanner, analysis and report errors', async (t) => {
   }
 });
 
+test('retries a gateway or network error up to 3 times, then fails closed', async (t) => {
+  const flaky = async (failure: number | Error, failures: number) => {
+    const { options } = setup(t);
+    const waits: number[] = [];
+    let polls = 0;
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      if (!String(input).includes('api/ce/task') || polls++ >= failures) return options.fetch!(input, init);
+      if (failure instanceof Error) throw failure;
+      return new Response('', { status: failure });
+    };
+    const result = await runGate({ ...options, fetch, sleep: async (ms) => waits.push(ms) });
+    return { result, polls, waits };
+  };
+  for (const failure of [502, 503, 504, new TypeError('fetch failed')]) {
+    const recovered = await flaky(failure, 3);
+    assert.equal(recovered.result.status, 'pass', recovered.result.detail);
+    assert.deepEqual(recovered.waits, [1000, 2000, 3000]);
+    const down = await flaky(failure, 4);
+    assert.match(down.result.detail, /^fail closed: /);
+    assert.equal(down.polls, 4);
+  }
+  const broken = await flaky(500, 1);
+  assert.match(broken.result.detail, /^fail closed: .*HTTP 500/);
+  assert.deepEqual([broken.polls, broken.waits], [1, []]);
+});
+
 test('a stale report from an earlier scan is not reused', async (t) => {
   const { root, options } = setup(t, { writeReport: false });
   mkdirSync(join(root, '.scannerwork'));

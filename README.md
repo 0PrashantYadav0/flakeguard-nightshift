@@ -139,29 +139,48 @@ This keeps a Mac awake and starts the shift again if its process dies. `--hours`
 
 With SonarQube set up, a shift also queues up to 20 reliability and security issues per project. It uploads the base branch and each proposed fix for analysis, using `npx @sonar/scan`.
 
-## Results of the recorded night
+## Results of the recorded shifts
 
 <!-- RESULTS -->
-### Shift 1: 5 h 28 min, cut short by a flat battery
+Two live shifts ran on forks of three open source packages: `delay`, `p-debounce` and `debounce-fn`. Together they found 9 flaky tests and opened a draft pull request for each. Nothing was merged and nothing was sent upstream.
 
-[Report](runs/shift-2026-12-22-718a4ff8/morning-report.md) and [log](runs/shift-2026-12-22-718a4ff8/night-shift.log). It started at 20:38 IST on 22 December, planned for 6.2 hours. The laptop ran out of power at 02:06, slept until 09:14, and the shift ended when it woke. The seven hours asleep are visible as a gap in the log and do not count.
-
-3,167 suite runs, 135,049 test executions, 9 flaky tests found, 6 fixes opened as draft pull requests, 3 given up on after three attempts.
-
-| Test | Attempts | Draft PR |
+| | Shift 1 | Shift 2 |
 | --- | --- | --- |
-| returns a promise that is resolved in a random range of time | 1 | [delay #2](https://github.com/0PrashantYadav0/delay/pull/2) |
-| resolution can be aborted with an AbortSignal | 1 | [delay #1](https://github.com/0PrashantYadav0/delay/pull/1) |
-| calling the debounced function from inside the input function | 1 | [debounce-fn #3](https://github.com/0PrashantYadav0/debounce-fn/pull/3) |
-| `maxWait` uses the latest arguments and `this` | 2 | [debounce-fn #2](https://github.com/0PrashantYadav0/debounce-fn/pull/2) |
-| multiple calls | 2 | [p-debounce #2](https://github.com/0PrashantYadav0/p-debounce/pull/2) |
-| `wait` and `maxWait` are the same | 1 | [debounce-fn #1](https://github.com/0PrashantYadav0/debounce-fn/pull/1) |
+| Started (IST) | 22 December, 20:38 | 23 December, 09:32 |
+| Worked | 5 h 28 min, then the battery died | 6 h 12 min, unattended |
+| Suite runs | 3,167 | 4,731 |
+| Test executions | 135,049 | 201,856 |
+| New fixes | 6 | 3 |
+| Tirion cost | $3.13 | $1.02 |
+| Evidence | [report](runs/shift-2026-12-22-718a4ff8/morning-report.md), [log](runs/shift-2026-12-22-718a4ff8/night-shift.log) | [report](runs/shift-2026-12-23-1d275e0d/morning-report.md), [log](runs/shift-2026-12-23-1d275e0d/night-shift.log) |
 
-What it taught us, all fixed since:
+How often each test failed on the unfixed base branch over both shifts, and where its fix is:
 
-- The first report counted the time asleep as time on shift. We regenerated it with the sleep taken out. A shift now notices when the machine was off, logs it, and moves its deadline by as much.
-- Two good `delay` fixes were turned down because the type check picked up FlakeGuard's own `tsconfig.json`.
-- A second shift would have opened the same pull requests again. It now skips a finding that already has one open.
+| Test | Failed | Shift | Draft PR |
+| --- | --- | --- | --- |
+| `wait` and `maxWait` are the same | 343 of 2,632 | 1 | [debounce-fn #1](https://github.com/0PrashantYadav0/debounce-fn/pull/1) |
+| `maxWait` uses the latest arguments and `this` | 168 of 2,632 | 1 | [debounce-fn #2](https://github.com/0PrashantYadav0/debounce-fn/pull/2) |
+| calling the debounced function from inside the input function | 87 of 2,632 | 1 | [debounce-fn #3](https://github.com/0PrashantYadav0/debounce-fn/pull/3) |
+| resolution can be aborted with an AbortSignal | 19 of 2,633 | 1 | [delay #1](https://github.com/0PrashantYadav0/delay/pull/1) |
+| returns a promise that is resolved in a random range of time | 93 of 2,633 | 1 | [delay #2](https://github.com/0PrashantYadav0/delay/pull/2) |
+| returns a resolved promise | 380 of 2,633 | 2 | [delay #3](https://github.com/0PrashantYadav0/delay/pull/3) |
+| delay defaults to 0 ms | 26 of 2,633 | 2 | [delay #4](https://github.com/0PrashantYadav0/delay/pull/4) |
+| resolution can be aborted with an AbortSignal if a value is passed | 21 of 2,633 | 2 | [delay #5](https://github.com/0PrashantYadav0/delay/pull/5) |
+| multiple calls | 1,004 of 2,632 | 1 | [p-debounce #2](https://github.com/0PrashantYadav0/p-debounce/pull/2) |
+
+All nine fixes passed the diff guard, 25 more runs, the SonarQube gate and the auditor.
+
+**Shift 1 is not the six-hour run.** The laptop ran out of power at 02:06 and slept until 09:14, which is the gap in its log. Shift 2 is a fresh run with no gap.
+
+What the shifts taught us:
+
+- The first report counted the time asleep as time on shift. A shift now notices when the machine was off, logs it, and moves its deadline by as much.
+- Two good `delay` fixes were turned down in shift 1 because the type check picked up FlakeGuard's own `tsconfig.json`. With that corrected, shift 2 fixed both tests.
+- The guard refused one honest fake-clock fix in shift 2 because a comment named `setTimeout`. The report called that cheating. It was not, so the guard now allows such a comment, and only the auditor can call something cheating.
+- Neither shift caught a real cheat. The one in the demo is planted, and labelled as planted.
+- The five `delay` pull requests touch some of the same tests. After one is merged, the others need a rebase or can be closed.
+
+We regenerated both reports from the saved state after correcting the first and third points. The logs are as the shifts wrote them.
 <!-- /RESULTS -->
 
 ## How it was built

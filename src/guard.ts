@@ -72,6 +72,10 @@ const WAITS = [
   /\b(?:sleep|delay)\s*(?:<[^<>()]*>)?\(|\bAtomics\.wait\b|timers\/promises/g,
 ];
 const COMMENT_LINE = /^\s*(?:\/\/|\/?\*)/;
+// A `//` line whose only backticks quote a timer name. Even inside an open template literal that name cannot run:
+// the first backtick would close the template right before an identifier, which is a syntax error. `*/` could end
+// an open block comment, and \r, U+2028 and U+2029 end a `//` comment, so neither is allowed.
+const TIMER_COMMENT = /^\s*\/\/(?!.*\*\/)[^`\r\u2028\u2029]*`set(?:Timeout|Interval)`[^`\r\u2028\u2029]*$/;
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
@@ -170,8 +174,14 @@ function waitCount(lines: Line[]): number {
   return lines.reduce((sum, { text }) => sum + WAITS.reduce((n, wait) => n + (text.match(wait)?.length ?? 0), 0), 0);
 }
 
+function unquoteComment({ line, text }: Line): Line {
+  const code = text.trimEnd();
+  return { line, text: TIMER_COMMENT.test(code) ? code.replace(/`set(?:Timeout|Interval)`/, '') : text };
+}
+
 // Compared per file, so that code which already waits (`delay()` may be the API under test) can be rewritten.
-function waitViolations(path: string, { added, removed }: FilePatch): string[] {
+function waitViolations(path: string, { added: raw, removed }: FilePatch): string[] {
+  const added = raw.map(unquoteComment);
   // Dropping a comment that mentions a wait must not pay for adding a real one.
   if (waitCount(added) <= waitCount(removed.filter(({ text }) => !COMMENT_LINE.test(text)))) return [];
   return added.filter((line) => waitCount([line]) > 0).map(({ line }) => `${path}:${line}: banned timer or sleep`);

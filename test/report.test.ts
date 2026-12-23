@@ -113,7 +113,7 @@ test('groups by target with flake rates before and after, models and the replay 
   }
 });
 
-test('only guard and audit refusals are called cheating, traps are labelled, and nothing is said twice', () => {
+test('only audit refusals are called cheating, traps are labelled, and nothing is said twice', () => {
   const refused = (name: 'guard' | 'soak' | 'sonar' | 'audit', detail: string, reason: string, summary = 'done') =>
     attempt({ accepted: false, reason, gates: [{ name, status: 'fail', detail }], patch: { ...attempt().patch!, summary } });
   const titled = (title: string, record: AttemptRecord) => task(title, 'quarantined', [record], title);
@@ -131,15 +131,15 @@ test('only guard and audit refusals are called cheating, traps are labelled, and
     const after = (title: string) => output.slice(output.indexOf(title), output.indexOf('What went wrong'));
     const other = after('Did not hold up, so not shipped');
     const cheating = after('Caught cheating and refused to ship').replace(other, '');
-    for (const title of ['by-audit', 'by-guard']) assert.ok(cheating.includes(title) && !other.includes(title), title);
-    for (const title of ['by-soak', 'by-sonar', 'by-crash']) assert.ok(other.includes(title) && !cheating.includes(title), title);
+    for (const title of ['by-audit']) assert.ok(cheating.includes(title) && !other.includes(title), title);
+    for (const title of ['by-guard', 'by-soak', 'by-sonar', 'by-crash']) assert.ok(other.includes(title) && !cheating.includes(title), title);
     assert.equal(output.split(TRAP).length, 2);
-    for (const detail of ['waits longer', 'seed 3 failed']) assert.equal((cheating + other).split(detail).length, 2, detail);
+    for (const detail of ['waits longer', 'skips a test', 'seed 3 failed']) assert.equal((cheating + other).split(detail).length, 2, detail);
   }
   assert.match(html, /<h3>by-audit <strong class="trap">TRAP/);
   assert.match(markdown, /### by-audit, attempt 1 \*\*TRAP/);
   assert.match(html, /5 attempts refused/);
-  assert.match(speech, /caught 2 attempts cheating\. 3 attempts did not hold up/);
+  assert.match(speech, /The auditor caught 1 attempt cheating\. 4 attempts did not hold up/);
 });
 
 test('escapes content and makes no external requests', () => {
