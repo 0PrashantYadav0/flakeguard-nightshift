@@ -176,7 +176,7 @@ What the shifts taught us:
 
 - The first report counted the time asleep as time on shift. A shift now notices when the machine was off, logs it, and moves its deadline by as much.
 - Two good `delay` fixes were turned down in shift 1 because the type check picked up FlakeGuard's own `tsconfig.json`. With that corrected, shift 2 fixed both tests.
-- The guard refused one honest fake-clock fix in shift 2 because a comment named `setTimeout`. The report called that cheating. It was not, so the guard now allows such a comment, and only the auditor can call something cheating.
+- In each shift the guard refused one honest fake-clock fix: once over an import from `node:timers/promises`, once over a comment that named `setTimeout`. The report called that cheating, and it was not. The guard now allows such a comment, still refuses the import, and only the auditor can call something cheating.
 - Neither shift caught a real cheat. The one in the demo is planted, and labelled as planted.
 - The five `delay` pull requests touch some of the same tests. After one is merged, the others need a rebase or can be closed.
 
