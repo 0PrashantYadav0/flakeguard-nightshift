@@ -6,6 +6,8 @@ Flaky tests often get "fixed" with a retry or a longer sleep, and the bug stays.
 
 Built for the WeMakeDevs Night Shift hackathon. Built with Tirion, run on Omega, gated by SonarQube.
 
+**[Watch the demo video](https://youtu.be/U58wohzbXYY)** (2 min 20 s)
+
 ## Try it in two minutes, no keys
 
 You need Node 22.18 or newer and git.
