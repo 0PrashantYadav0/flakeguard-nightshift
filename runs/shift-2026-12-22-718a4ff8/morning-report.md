@@ -4,7 +4,6 @@ delay, p-debounce, debounce-fn, shift shift-2026-12-22-718a4ff8, live mode, star
 
 ## Telemetry
 
-- Agent models: openrouter:nvidia/nemotron-3.5-super-vl:free, claude-code:claude-haiku-5-5
 - On shift: 5h 28m
 - Machine off: 7h 08m, not counted
 - Soak runs: 3,167
@@ -16,6 +15,7 @@ delay, p-debounce, debounce-fn, shift shift-2026-12-22-718a4ff8, live mode, star
 - Crashes recovered: 0
 - Tirion tokens: 4,205,833 in, 105,916 out
 - Tirion cost: $3.13
+- Agent models: openrouter:nvidia/nemotron-3.5-super-vl:free, claude-code:claude-haiku-5-5
 
 ## By target
 
@@ -123,15 +123,15 @@ delay, p-debounce, debounce-fn, shift shift-2026-12-22-718a4ff8, live mode, star
 
 ## Caught cheating and refused to ship
 
+No attempt was caught cheating.
+
+## Did not hold up, so not shipped
+
 **delay**
 
 ### Flaky test: returns a resolved promise, attempt 1
 
 - Verdict: guard gate fail: test.js:3: banned timer or sleep; test.js:18: banned timer or sleep; test.js:40: banned timer or sleep
-
-## Did not hold up, so not shipped
-
-**delay**
 
 ### Flaky test: returns a resolved promise, attempt 2
 
