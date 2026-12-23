@@ -46,10 +46,14 @@ const num = (n: number): string => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`): string => `${num(n)} ${n === 1 ? one : many}`;
 const clock = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 
+function span(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
+
 function duration(state: ShiftState): string {
   if (state.endedAt === null) return 'still open';
-  const minutes = Math.max(0, Math.round((Date.parse(state.endedAt) - Date.parse(state.startedAt)) / 60_000));
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+  return span(Date.parse(state.endedAt) - Date.parse(state.startedAt) - state.asleepMs);
 }
 
 function costText(attempts: Attempt[]): string {
@@ -177,9 +181,11 @@ function targetRows(state: ShiftState): [string, string][] {
 
 function telemetry(state: ShiftState, d: Digest, context: ReportContext): [string, string][] {
   const models: [string, string][] = context.models?.length ? [['Agent models', context.models.join(', ')]] : [];
+  const off: [string, string][] = state.asleepMs > 0 ? [['Machine off', `${span(state.asleepMs)}, not counted`]] : [];
   return [
     ...models,
     ['On shift', duration(state)],
+    ...off,
     ['Soak runs', num(state.soakRuns)],
     ['Test executions', num(state.testExecutions)],
     ['Flaky tests', num(d.flaky)],

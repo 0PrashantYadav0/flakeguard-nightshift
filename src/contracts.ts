@@ -111,6 +111,9 @@ export const ShiftState = z.object({
   ),
   tasks: z.array(TaskRecord),
   endedAt: z.string().nullable(),
+  /** Time the machine was off or asleep: not time on shift. */
+  asleepMs: count.default(0),
+  lastSeenAt: z.string().nullable().default(null),
 });
 export type ShiftState = z.infer<typeof ShiftState>;
 

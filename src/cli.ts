@@ -6,7 +6,7 @@ import { demoModel, liveModel } from './agents.ts';
 import { Fleet, TargetConfig } from './contracts.ts';
 import { REPLAY, patchedFiles, prepareDemoTarget, replayTirion, tirionUsable } from './demo.ts';
 import type { Recorded } from './demo.ts';
-import { commitAll, createWorktree, diffFor, git, openDraftPr, reconcileWorktree } from './git.ts';
+import { commitAll, createWorktree, diffFor, git, openDraftPr, openPrBranches, reconcileWorktree } from './git.ts';
 import { checkDiff } from './guard.ts';
 import { recallLessons, rememberRejection, verify } from './memory.ts';
 import { writeReport } from './report.ts';
@@ -55,6 +55,8 @@ function wire(demo: boolean): Deps {
     commitAll,
     diffFor,
     openDraftPr,
+    // The demo, replayed or not, makes no network call.
+    openPrBranches: demo ? () => [] : openPrBranches,
     checkDiff,
     buildFixPrompt,
     runTirion,

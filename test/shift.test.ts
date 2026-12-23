@@ -26,6 +26,7 @@ const finding: Finding = {
   sonarKey: null,
 };
 
+// A soak has to stay within the two minutes past which a silence counts as sleep.
 /** A clock that only soak runs move, so deadlines are reached without waiting. */
 function world(dir: string, overrides: Partial<Deps> = {}) {
   const clock = { now: Date.parse('2026-01-01T00:00:00Z') };
@@ -45,7 +46,7 @@ function world(dir: string, overrides: Partial<Deps> = {}) {
     soakOnce: (target, _root, seed) => {
       calls.seeds.push(`${target.name}:${seed}`);
       calls.soak += 1;
-      clock.now += 10 * MINUTE;
+      clock.now += 2 * MINUTE;
       return { seed, results: [{ file: 'test/order.test.ts', name: 'ships', passed: true }], crashed: false };
     },
     classify: () => [finding],
@@ -60,6 +61,7 @@ function world(dir: string, overrides: Partial<Deps> = {}) {
     commitAll: () => 'abc123',
     diffFor: () => ({ patch: '+fixed', files: [{ path: 'src/order.ts', added: 1, removed: 1 }] }),
     openDraftPr: () => 'https://example.invalid/pr/1',
+    openPrBranches: () => [],
     checkDiff: () => ({ name: 'guard', status: 'pass', detail: 'clean' }),
     buildFixPrompt: () => 'fix it',
     runTirion: () => {
@@ -96,7 +98,7 @@ function setup(t: { after(fn: () => void): void }): { dir: string; options: Shif
   };
   const options: ShiftOptions = {
     targets: [target],
-    hours: 1,
+    hours: 0.2,
     demo: true,
     stateDir: join(dir, 'state'),
     runsDir: join(dir, 'runs'),
@@ -113,7 +115,7 @@ test('a shift soaks until its deadline, ships the finding and reports once', asy
   assert.equal(state.status, 'finished');
   assert.equal(state.tasks[0]?.status, 'shipped');
   assert.equal(calls.tirion, 1);
-  // six 10-minute slots in the hour, one of them spent on the verify run
+  // six 2-minute slots in the 12 minutes, one of them spent on the verify run
   assert.equal(state.soakRuns, 5);
   assert.equal(calls.reports.length, 1);
 });
@@ -155,7 +157,7 @@ test('a paused queue goes on after progress, and fresh tasks go before deferred 
     },
   };
   const { deps } = world(dir, { model, classify: () => three });
-  const state = await runShift({ ...options, hours: 3, untilIdle: true }, deps);
+  const state = await runShift({ ...options, hours: 0.6, untilIdle: true }, deps);
   assert.equal(state.cycle, 2);
   assert.deepEqual(attempted(logOf(options, state)), ['first', 'second', 'third', 'second']);
   assert.deepEqual(Object.fromEntries(state.tasks.map((task) => [task.id, task.status])), {
@@ -174,7 +176,7 @@ test('a task that fails for another reason does not stop the queue', async (t) =
     },
     checkDiff: () => ({ name: 'guard', status: 'fail', detail: 'no' }),
   });
-  const state = await runShift({ ...options, hours: 3, untilIdle: true }, deps);
+  const state = await runShift({ ...options, hours: 0.6, untilIdle: true }, deps);
   assert.deepEqual(state.tasks.map((task) => task.status), ['quarantined', 'quarantined', 'quarantined']);
   assert.doesNotMatch(logOf(options, state), /no model answered/);
 });
@@ -198,7 +200,7 @@ test('after a restart the shift resumes the task and keeps the original deadline
   assert.equal(before.tasks[0]?.status, 'running');
 
   const second = world(dir);
-  second.clock.now = first.clock.now + 5 * MINUTE;
+  second.clock.now = first.clock.now + MINUTE;
   const after = await runShift({ ...options, hours: 9 }, second.deps);
   assert.equal(after.shiftId, before.shiftId);
   assert.equal(after.startedAt, before.startedAt);
@@ -278,6 +280,61 @@ test('a shift on other targets starts fresh', async (t) => {
   const targets = [{ ...options.targets[0]!, name: 'other' }];
   const after = await runShift({ ...options, targets }, world(dir, { classify: () => [] }).deps);
   assert.notEqual(after.shiftId, before.shiftId);
+});
+
+test('time asleep moves the deadline and is logged, mid-shift and across a restart', async (t) => {
+  const { dir, options } = setup(t);
+  const { deps, clock } = world(dir, { classify: () => [] });
+  const soak = deps.soakOnce;
+  let soaks = 0;
+  deps.soakOnce = (target, root, seed, opts) => {
+    if (++soaks === 2) clock.now += 425 * MINUTE; // on top of the soak's own two
+    return soak(target, root, seed, opts);
+  };
+  const state = await runShift(options, deps);
+  assert.equal(state.asleepMs, 427 * MINUTE);
+  assert.equal(Date.parse(state.deadline) - Date.parse(state.startedAt), (12 + 427) * MINUTE);
+  // the long silence counts in full, the two minutes of that soak included: one slot more than six
+  assert.equal(state.soakRuns, 7);
+  assert.match(logOf(options, state), /the machine was off for 427 min; the deadline moves to 2026-01-01T07:19:00\.000Z\n/);
+
+  const first = world(dir);
+  let reached = (): void => {};
+  const inTirion = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  first.deps.runTirion = () => {
+    reached();
+    return new Promise<never>(() => {});
+  };
+  void runShift(options, first.deps);
+  await inTirion;
+  const before = readState(currentRunDir(options.stateDir)!)!;
+  const second = world(dir);
+  second.clock.now = first.clock.now + 60 * MINUTE;
+  const after = await runShift(options, second.deps);
+  assert.equal(after.asleepMs, 60 * MINUTE);
+  assert.equal(Date.parse(after.deadline), Date.parse(before.deadline) + 60 * MINUTE);
+});
+
+test('an open pull request stops a second one, and a failed listing does not', async (t) => {
+  const { dir, options } = setup(t);
+  const url = 'https://example.invalid/pr/9';
+  const open = world(dir, { openPrBranches: () => [{ branch: 'flakeguard/order-ships-0a1b2c3d-a1', url }] });
+  const state = await runShift(options, open.deps);
+  assert.deepEqual(state.tasks, []);
+  assert.equal(open.calls.tirion, 0);
+  assert.ok(state.cycle > 1);
+  assert.equal(logOf(options, state).split(`order-ships: ${url}\n`).length, 2, 'logged once');
+
+  const failing = world(dir, {
+    openPrBranches: () => {
+      throw new Error('no auth');
+    },
+  });
+  const next = await runShift(options, failing.deps);
+  assert.equal(next.tasks[0]?.status, 'shipped');
+  assert.match(logOf(options, next), /demo: no auth\n/);
 });
 
 test('a finished shift is not resumed, and a broken soak ends early instead of spinning', async (t) => {

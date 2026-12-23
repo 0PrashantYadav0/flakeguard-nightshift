@@ -70,6 +70,7 @@ function fakeDeps(dir: string, fakes: Fakes): Deps {
       effect('pr');
       return 'https://example.invalid/pr/1';
     },
+    openPrBranches: () => [],
     checkDiff: () => {
       effect('guard');
       const status = guard.length > 1 ? guard.shift()! : guard[0]!;

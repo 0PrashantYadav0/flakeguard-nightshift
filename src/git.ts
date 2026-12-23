@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { z } from 'zod';
 import type { TargetConfig } from './contracts.ts';
 import { killGroup, run } from './exec.ts';
 import { redact } from './store.ts';
@@ -87,6 +88,9 @@ export async function createWorktree(
   const name = taskName(taskId, attempt, shiftKey);
   const path = worktreePath(projectRoot, name);
   const branch = `flakeguard/${name}`;
+  // An empty config here stops a target's tsc or tsd walking up into FlakeGuard's strict tsconfig.json.
+  mkdirSync(join(resolve(projectRoot), 'workspaces'), { recursive: true });
+  writeFileSync(join(resolve(projectRoot), 'workspaces', 'tsconfig.json'), '{}');
   // Without the marker nothing has worked in there yet, and its checkout may be partial: rebuild it.
   const ready = (await isWorktree(path, branch)) && existsSync(join(await gitDir(path), SETUP_MARKER));
   if (!ready) {
@@ -231,6 +235,22 @@ function ghConfigDir(): string {
   return process.env.GH_CONFIG_DIR ?? join(configHome, 'gh');
 }
 
+function ghOptions(cwd: string) {
+  return { cwd, timeoutMs: GIT_TIMEOUT_MS, env: { GH_CONFIG_DIR: ghConfigDir(), GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' } };
+}
+
+const OpenPrs = z.array(z.object({ headRefName: z.string(), url: z.string() }));
+
+export async function openPrBranches(target: TargetConfig, runner: typeof run = run): Promise<{ branch: string; url: string }[]> {
+  if (target.prRepo === null) return [];
+  const listed = await runner(
+    ['gh', 'pr', 'list', '--repo', target.prRepo, '--state', 'open', '--limit', '200', '--json', 'headRefName,url'],
+    ghOptions(target.path),
+  );
+  if (listed.code !== 0) throw new Error(`gh pr list failed: ${redact(listed.stderr.trim())}`);
+  return OpenPrs.parse(JSON.parse(listed.stdout)).map(({ headRefName, url }) => ({ branch: headRefName, url }));
+}
+
 export async function openDraftPr(
   opts: { target: TargetConfig; path: string; branch: string; title: string; body: string },
   runner: typeof run = run,
@@ -240,11 +260,7 @@ export async function openDraftPr(
     throw new Error(`no valid prRepo for target ${target.name}`);
   }
   if (!/^flakeguard\/[a-z0-9-]+$/.test(branch)) throw new Error(`refusing to push branch: ${branch}`);
-  const execOpts = {
-    cwd: path,
-    timeoutMs: GIT_TIMEOUT_MS,
-    env: { GH_CONFIG_DIR: ghConfigDir(), GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' },
-  };
+  const execOpts = ghOptions(path);
   const push = await runner(['git', 'push', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], execOpts);
   if (push.code !== 0) throw new Error(`git push failed: ${redact(push.stderr.trim())}`);
   const created = await runner(

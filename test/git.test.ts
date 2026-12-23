@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import type { TargetConfig } from '../src/contracts.ts';
 import type { run, RunResult } from '../src/exec.ts';
-import { commitAll, createWorktree, diffFor, git, openDraftPr, reconcileWorktree, removeWorktree } from '../src/git.ts';
+import { commitAll, createWorktree, diffFor, git, openDraftPr, openPrBranches, reconcileWorktree, removeWorktree } from '../src/git.ts';
 import { checkDiff } from '../src/guard.ts';
 
 async function fixture(t: TestContext) {
@@ -56,6 +56,7 @@ test('createWorktree branches from base, runs setup once and reuses the worktree
   assert.equal(first.baseSha, (await git(repo, 'rev-parse', 'main')).trim());
   assert.deepEqual(await createWorktree(target, 'lost-event', 1, 's1', root), first);
   assert.equal(setupLog(first.path), 'x');
+  assert.equal(readFileSync(join(root, 'workspaces', 'tsconfig.json'), 'utf8'), '{}');
 
   await removeWorktree(target, first.path);
   assert.equal(existsSync(first.path), false);
@@ -220,6 +221,19 @@ test('openDraftPr pushes the task branch and opens a draft with the real gh conf
   assert.deepEqual(calls[1]?.argv.slice(0, 6), ['gh', 'pr', 'create', '--draft', '--repo', 'acme/demo']);
   assert.equal(calls[1]?.argv.at(-1), 'token [redacted]');
   assert.ok(calls[1]?.env?.GH_CONFIG_DIR);
+});
+
+test('openPrBranches lists the open branches, and throws rather than guess', async (t) => {
+  const { target } = await fixture(t);
+  const url = 'https://github.com/acme/demo/pull/7';
+  const { calls, runner } = fakeRunner([{ stdout: JSON.stringify([{ headRefName: 'flakeguard/a-a1', url }]) }]);
+  assert.deepEqual(await openPrBranches(target, runner), [{ branch: 'flakeguard/a-a1', url }]);
+  assert.deepEqual(calls[0]?.argv.slice(0, 5), ['gh', 'pr', 'list', '--repo', 'acme/demo']);
+  assert.ok(calls[0]?.env?.GH_CONFIG_DIR);
+  await assert.rejects(openPrBranches(target, fakeRunner([{ code: 1, stderr: 'no auth' }]).runner), /no auth/);
+  const none = fakeRunner([]);
+  assert.deepEqual(await openPrBranches({ ...target, prRepo: null }, none.runner), []);
+  assert.equal(none.calls.length, 0);
 });
 
 test('openDraftPr returns an already open PR and fails on anything else', async (t) => {

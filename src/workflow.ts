@@ -55,6 +55,7 @@ export interface Deps {
   commitAll(path: string, message: string): Maybe<string | null>;
   diffFor(path: string, baseSha: string): Maybe<Diff>;
   openDraftPr(input: { target: TargetConfig; path: string; branch: string; title: string; body: string }): Maybe<string>;
+  openPrBranches(target: TargetConfig): Maybe<{ branch: string; url: string }[]>;
   checkDiff(input: Diff & { contract: FixContract; protectedPaths: string[] }): Maybe<GateResult>;
   buildFixPrompt(finding: Finding, contract: FixContract, brief: string, target: TargetConfig): string;
   /** `finding` and `attempt` let the demo's replay pick its recorded patch. */

@@ -66,7 +66,8 @@ test('ShiftState round-trips through JSON', () => {
     tasks: [{ id: finding.id, finding, status: 'queued', attempts: [], prUrl: null }],
     endedAt: null,
   };
-  assert.deepEqual(ShiftState.parse(JSON.parse(JSON.stringify(state))), state);
+  // A state file saved before sleep was tracked still parses.
+  assert.deepEqual(ShiftState.parse(JSON.parse(JSON.stringify(state))), { ...state, asleepMs: 0, lastSeenAt: null });
 });
 
 test('TargetConfig requires a suite and non-empty setup commands', () => {

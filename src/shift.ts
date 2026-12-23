@@ -10,6 +10,9 @@ import type { Ctx, Deps, Log } from './workflow.ts';
 
 const HEARTBEAT_MS = 4 * 60_000;
 const MAX_BROKEN_SOAKS = 10;
+const WATCH_MS = 15_000;
+// A longer silence than this means the machine was off or asleep, or the shift was not running.
+const MAX_GAP_MS = 2 * 60_000;
 
 export interface ShiftOptions {
   /** Every `path` is absolute. */
@@ -48,11 +51,35 @@ interface Shift {
   soaked: z.output<typeof Tallies>;
   log: Log;
   brokenSoaks: number;
+  /** Open pull request branches by target; a target is missing until its listing succeeds. */
+  openPrs: Map<string, { branch: string; url: string }[]>;
+  /** Findings already reported as having an open pull request. */
+  alreadyOpen: Set<string>;
 }
 
 const save = (shift: Shift): void => writeJsonAtomic(join(shift.runDir, 'state.json'), shift.state);
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-const timeLeft = (shift: Shift): boolean => shift.deps.now() < new Date(shift.state.deadline);
+
+/** Time the shift did not see pass is not time on shift: the deadline moves by as much. */
+function noteSleep(shift: Shift): void {
+  const { state, deps, log } = shift;
+  if (state.status !== 'running') return;
+  const now = deps.now();
+  const gap = state.lastSeenAt === null ? 0 : now.getTime() - Date.parse(state.lastSeenAt);
+  state.lastSeenAt = now.toISOString();
+  if (gap > MAX_GAP_MS) {
+    state.asleepMs += gap;
+    state.deadline = new Date(Date.parse(state.deadline) + gap).toISOString();
+    log('slept', `the machine was off for ${Math.round(gap / 60_000)} min; the deadline moves to ${state.deadline}`);
+  }
+  save(shift);
+}
+
+function timeLeft(shift: Shift): boolean {
+  noteSleep(shift);
+  return shift.deps.now() < new Date(shift.state.deadline);
+}
+
 const halted = (shift: Shift): boolean => !timeLeft(shift) || shift.brokenSoaks >= MAX_BROKEN_SOAKS;
 
 function newShift(options: ShiftOptions, now: Date): ShiftState {
@@ -70,6 +97,8 @@ function newShift(options: ShiftOptions, now: Date): ShiftState {
     recoveries: [],
     tasks: [],
     endedAt: null,
+    asleepMs: 0,
+    lastSeenAt: now.toISOString(),
   };
 }
 
@@ -136,8 +165,9 @@ async function openShift(options: ShiftOptions, deps: Deps): Promise<Shift> {
   const suffix = options.banner ? ` [${options.banner}]` : '';
   const log: Log = (event, message, data) => logger.log(event, `${message}${suffix}`, data);
   const soaked = readJson(join(runDir, 'tallies.json'), Tallies) ?? { counted: {}, tallies: [] };
-  const shift: Shift = { options, deps, state, runDir, logDir, soaked, log, brokenSoaks: 0 };
+  const shift: Shift = { options, deps, state, runDir, logDir, soaked, log, brokenSoaks: 0, openPrs: new Map(), alreadyOpen: new Set() };
   if (resumed) {
+    noteSleep(shift);
     await recoverTask(shift, state.tasks.find((task) => task.status === 'running'));
   } else {
     shift.log('shift_start', `${state.mode} shift on ${state.targets.join(', ')} until ${state.deadline}`);
@@ -209,6 +239,24 @@ async function sonarFindings(shift: Shift): Promise<Finding[]> {
   return found;
 }
 
+async function listOpenPrs(shift: Shift): Promise<void> {
+  const { options, deps, openPrs, log } = shift;
+  for (const target of options.targets) {
+    if (openPrs.has(target.name)) continue;
+    try {
+      openPrs.set(target.name, await deps.openPrBranches(target));
+    } catch (error) {
+      log('pr_list_error', `${target.name}: ${reasonOf(error)}`);
+    }
+  }
+}
+
+/** The pull request an earlier shift left open for this finding, if any. */
+function openPrFor(shift: Shift, { id, target }: Finding): string | null {
+  const branch = new RegExp(`^flakeguard/${id}-[0-9a-f]{8}-a\\d+$`);
+  return shift.openPrs.get(target)?.find((pr) => branch.test(pr.branch))?.url ?? null;
+}
+
 /** Adds unseen findings as tasks; returns how many were new. */
 async function collect(shift: Shift): Promise<number> {
   const { state, deps, log } = shift;
@@ -218,10 +266,15 @@ async function collect(shift: Shift): Promise<number> {
   } catch (error) {
     log('classify_error', reasonOf(error));
   }
+  await listOpenPrs(shift);
   let added = 0;
   for (const finding of [...flaky, ...(await sonarFindings(shift))]) {
     const known = state.tasks.find((task) => task.id === finding.id);
-    if (!known) {
+    const openUrl = known ? null : openPrFor(shift, finding);
+    if (openUrl !== null) {
+      if (!shift.alreadyOpen.has(finding.id)) log('already_open', `${finding.id}: ${openUrl}`);
+      shift.alreadyOpen.add(finding.id);
+    } else if (!known) {
       state.tasks.push({ id: finding.id, finding, status: 'queued', attempts: [], prUrl: null });
       added += 1;
       log('finding', `${finding.kind} ${finding.id}: ${finding.title}`, { target: finding.target, failures: finding.failures, runs: finding.runs });
@@ -319,6 +372,7 @@ async function workQueue(shift: Shift): Promise<boolean> {
 
 async function finish(shift: Shift): Promise<void> {
   const { state, deps, log } = shift;
+  noteSleep(shift);
   for (const task of state.tasks) {
     if (task.status === 'running') task.status = 'deferred';
   }
@@ -348,6 +402,8 @@ export async function runShift(options: ShiftOptions, deps: Deps): Promise<Shift
     shift.log('heartbeat', `cycle ${shift.state.cycle}, ${shift.state.soakRuns} soak runs`);
   }, HEARTBEAT_MS);
   heartbeat.unref();
+  const watch = setInterval(() => noteSleep(shift), WATCH_MS);
+  watch.unref();
   try {
     if (shift.state.tasks.some((task) => task.status === 'running')) await workQueue(shift);
     while (!halted(shift)) {
@@ -363,6 +419,7 @@ export async function runShift(options: ShiftOptions, deps: Deps): Promise<Shift
     await finish(shift);
   } finally {
     clearInterval(heartbeat);
+    clearInterval(watch);
   }
   return shift.state;
 }

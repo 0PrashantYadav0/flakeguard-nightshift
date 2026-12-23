@@ -142,11 +142,11 @@ With SonarQube set up, a shift also queues up to 20 reliability and security iss
 ## Results of the recorded night
 
 <!-- RESULTS -->
-Log: [`runs/shift-2026-12-22-718a4ff8/night-shift.log`](runs/shift-2026-12-22-718a4ff8/night-shift.log).
+### Shift 1: 5 h 28 min, cut short by a flat battery
 
-**Partial.** This was written 5 hours in, with the shift still running and due to end at 02:50 IST. The laptop was on battery at 9%, so the log was saved early in case it died.
+[Report](runs/shift-2026-12-22-718a4ff8/morning-report.md) and [log](runs/shift-2026-12-22-718a4ff8/night-shift.log). It started at 20:38 IST on 22 December, planned for 6.2 hours. The laptop ran out of power at 02:06, slept until 09:14, and the shift ended when it woke. The seven hours asleep are visible as a gap in the log and do not count.
 
-So far: 2,817 suite runs, 120,192 test executions, 9 flaky tests found, 6 fixes opened as draft pull requests, 3 given up on after three attempts.
+3,167 suite runs, 135,049 test executions, 9 flaky tests found, 6 fixes opened as draft pull requests, 3 given up on after three attempts.
 
 | Test | Attempts | Draft PR |
 | --- | --- | --- |
@@ -156,6 +156,12 @@ So far: 2,817 suite runs, 120,192 test executions, 9 flaky tests found, 6 fixes 
 | `maxWait` uses the latest arguments and `this` | 2 | [debounce-fn #2](https://github.com/0PrashantYadav0/debounce-fn/pull/2) |
 | multiple calls | 2 | [p-debounce #2](https://github.com/0PrashantYadav0/p-debounce/pull/2) |
 | `wait` and `maxWait` are the same | 1 | [debounce-fn #1](https://github.com/0PrashantYadav0/debounce-fn/pull/1) |
+
+What it taught us, all fixed since:
+
+- The first report counted the time asleep as time on shift. We regenerated it with the sleep taken out. A shift now notices when the machine was off, logs it, and moves its deadline by as much.
+- Two good `delay` fixes were turned down because the type check picked up FlakeGuard's own `tsconfig.json`.
+- A second shift would have opened the same pull requests again. It now skips a finding that already has one open.
 <!-- /RESULTS -->
 
 ## How it was built

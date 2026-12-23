@@ -171,6 +171,13 @@ test('mixes metered and unmetered cost honestly, and flags a broken chain', () =
   assert.match(markdown, /BROKEN/);
 });
 
+test('time the machine was off is not time on shift', () => {
+  const { html, markdown } = buildReport(state([], { asleepMs: 307 * 60_000 }), context);
+  assert.match(markdown, /On shift: 1h 05m\n- Machine off: 5h 07m, not counted\n/);
+  assert.match(html, /<dt>Machine off<\/dt><dd>5h 07m, not counted<\/dd>/);
+  assert.doesNotMatch(buildReport(state([]), context).markdown, /Machine off/);
+});
+
 test('the speech is 110 to 125 words in quiet, busy and large shifts', () => {
   const failed = attempt({ accepted: false, gates: [{ name: 'soak', status: 'fail', detail: 'still flaky' }] });
   const many = Array.from({ length: 30 }, (_, i) => task(`t${i}`, 'shipped', [cheat, failed, attempt()]));
